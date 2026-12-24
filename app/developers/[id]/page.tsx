@@ -133,7 +133,7 @@ export default async function Page({ params, searchParams }: PageProps<"/develop
                   <Score value={day.security} />
                 </td>
                 <td data-label="Rating">
-                  <RatingBadge rating={day.rating} />
+                  <RatingBadge rating={day.rating} why={day.why} />
                 </td>
               </tr>
             ),

@@ -72,6 +72,11 @@ is saved if the run stops early.
    - `work`: short phrases separated by ", ", for example "Invoice filters, mail fixes".
    - `quality` and `security`: from 0 to 10, one decimal, using the rules below.
    - `rating`: Good, Reasonable or Light, using the rules below.
+   - `reasons`: two or three short points that show why you gave that rating,
+     from your reading of the diffs. Write them for a reader who does not write
+     code. Name what was done and how hard it was, for example "Built the whole
+     invoice approval flow", "Added permission checks for managers". Do not
+     mention the number of commits or files.
    Also list each of the product's repositories in `repos`, with its product and its
    GitHub address as `https://github.com/owner/name`. Take owner and name from the
    end of `git remote get-url origin`, without `.git`, and leave out any proxy
@@ -122,7 +127,8 @@ for that date. If the script finds nothing (all zeros) or fails, send no
           "work": "Invoice filters, mail fixes",
           "quality": 7.5,
           "security": 8.0,
-          "rating": "Reasonable"
+          "rating": "Reasonable",
+          "reasons": ["Added one new filter screen", "Fixed two small mail problems"]
         }
       ],
       "repos": [

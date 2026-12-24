@@ -802,3 +802,28 @@ a.button {
   display: inline-flex;
   align-items: center;
 }
+
+/* The rating popup. The badge sits above a stretched row link, so that it can be hovered. */
+.tip {
+  position: relative;
+  z-index: 1;
+  cursor: help;
+}
+
+.tip-box {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  gap: 0.3rem;
+  max-width: calc(100vw - 16px);
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #111729;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+}

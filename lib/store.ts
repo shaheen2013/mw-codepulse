@@ -19,6 +19,7 @@ const SCHEMA: Statement[] = [
   ["alter table daily_records add column if not exists rating text"],
   ["alter table daily_records add column if not exists first_at text"],
   ["alter table daily_records add column if not exists last_at text"],
+  ["alter table daily_records add column if not exists reason text"],
   [`create table if not exists security_alerts (
       id text primary key,
       date date not null,
@@ -60,7 +61,7 @@ export const slug = (name: string) =>
 export async function readStored() {
   const [records, alerts, repos, emails, usage] = await run([
     [`select date::text as date, product, developer, commits, work, quality, security, rating,
-          first_at, last_at
+          first_at, last_at, reason
         from daily_records`],
     [`select id, date::text as date, product, developer, severity, issue, fix, status
         from security_alerts`],
@@ -101,6 +102,7 @@ export async function readStored() {
         quality: Number(r.quality),
         security: Number(r.security),
         rating: (r.rating ?? undefined) as Rating | undefined,
+        reasons: r.reason ? String(r.reason).split("\n") : undefined,
         first: (r.first_at ?? undefined) as string | undefined,
         last: (r.last_at ?? undefined) as string | undefined,
       }),
@@ -160,10 +162,10 @@ export async function saveReport({ date, records, alerts, repos, developers, usa
     ...records.map(
       (r): Statement => [
         `insert into daily_records (date, product, developer, commits, work, quality, security, rating,
-           first_at, last_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+           first_at, last_at, reason)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [date, r.product, r.developer, r.commits, r.work, r.quality, r.security, r.rating ?? null,
-          r.first ?? null, r.last ?? null],
+          r.first ?? null, r.last ?? null, r.reasons?.join("\n") ?? null],
       ],
     ),
     // An alert that is already known keeps the date and developer it was raised with.

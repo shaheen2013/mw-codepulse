@@ -19,7 +19,15 @@ export interface Developer {
 }
 
 /** One developer's work on one product on one day. */
+/** What the popup on a rating says. */
+export interface Why {
+  title: string;
+  points: string[];
+}
+
 export interface DailyRecord {
+  /** The run's own grounds for the rating, a few short points. */
+  reasons?: string[];
   date: string; // YYYY-MM-DD
   productId: string;
   developerId: string;
@@ -59,6 +67,7 @@ export interface Scores {
 }
 
 export interface DeveloperRow extends Scores {
+  why: Why;
   developer: Developer;
   work: string;
   rating?: Rating;
@@ -96,6 +105,7 @@ export interface Report extends Scores {
 
 /** One developer's work on one product on one day, for reading. */
 export interface DeveloperDay extends Scores {
+  why: Why;
   date: string;
   productName: string;
   work: string;
@@ -112,7 +122,7 @@ export interface Summary {
    * One entry in `days` for each date. null means no commits that day, and
    * "other" means work that the rating filter leaves out.
    */
-  rows: { developer: Developer; days: ({ rating?: Rating } | "other" | null)[] }[];
+  rows: { developer: Developer; days: ({ rating?: Rating; why: Why } | "other" | null)[] }[];
 }
 
 export interface ReportQuery {
@@ -128,6 +138,7 @@ export interface ReportQuery {
 }
 
 export interface DeveloperSummary extends Scores {
+  why: Why;
   developer: Developer;
   products: Product[];
   rating?: Rating;
@@ -138,7 +149,7 @@ export interface DeveloperDetail extends DeveloperSummary {
   from: string;
   to: string;
   byProduct: (Scores & { product: Product; work: string })[];
-  days: (DailyRecord & { productName: string })[];
+  days: (DailyRecord & { productName: string; why: Why })[];
   securityAlerts: SecurityAlertView[];
 }
 

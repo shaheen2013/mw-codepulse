@@ -13,6 +13,7 @@ export interface IngestPayload {
     quality: number;
     security: number;
     rating?: Rating;
+    reasons?: string[];
     first?: string;
     last?: string;
   }[];
@@ -59,6 +60,13 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
     if (!allowed.includes(value as string)) errors.push(`${path} must be one of ${allowed.join(", ")}`);
     return value as T;
   };
+  // Up to three short points, one line each.
+  const texts = (value: unknown, path: string) => {
+    if (Array.isArray(value) && value.length <= 3)
+      return value.map((item, i) => text(item, `${path}[${i}]`).replace(/\s+/g, " "));
+    errors.push(`${path} must be a list of at most 3 sentences`);
+    return [];
+  };
   const time = (value: unknown, path: string) => {
     if (value == null) return undefined;
     if (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
@@ -90,6 +98,10 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
     quality: number(r.quality, `records[${i}].quality`, 10),
     security: number(r.security, `records[${i}].security`, 10),
     rating: r.rating == null ? undefined : oneOf<Rating>(r.rating, `records[${i}].rating`, RATINGS),
+    reasons:
+      r.reasons == null
+        ? undefined
+        : texts(r.reasons, `records[${i}].reasons`),
     first: time(r.first, `records[${i}].first`),
     last: time(r.last, `records[${i}].last`),
   }));

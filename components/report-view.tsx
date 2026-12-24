@@ -78,7 +78,7 @@ function SummaryTable({ summary: { dates, rows } }: { summary: Summary }) {
                     {day === "other" ? (
                       <span className="muted small">other</span>
                     ) : day ? (
-                      <RatingBadge rating={day.rating} />
+                      <RatingBadge rating={day.rating} why={day.why} />
                     ) : (
                       <span className="muted">-</span>
                     )}
@@ -197,7 +197,7 @@ function RatingList({ report }: { report: Report }) {
               </td>
               <td data-label="Product">{row.product.name}</td>
               <td data-label="Rating">
-                <RatingBadge rating={row.rating} />
+                <RatingBadge rating={row.rating} why={row.why} />
               </td>
             </tr>
           ),
@@ -241,7 +241,7 @@ function DaysTable({ developer, days }: NonNullable<Report["single"]>) {
                 <Score value={day.security} />
               </td>
               <td data-label="Rating">
-                <RatingBadge rating={day.rating} />
+                <RatingBadge rating={day.rating} why={day.why} />
               </td>
             </tr>
             ),
@@ -324,7 +324,7 @@ function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }
                 <AlertCount count={row.alerts} />
               </td>
               <td data-label="Rating">
-                <RatingBadge rating={row.rating} />
+                <RatingBadge rating={row.rating} why={row.why} />
               </td>
             </tr>
             ),

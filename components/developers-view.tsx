@@ -101,7 +101,7 @@ export function DevelopersView({ developers, products, months, month, product }:
                   </td>
                   <td data-label="Product">{row.products.map((p) => p.name).join(", ")}</td>
                   <td data-label="Rating">
-                    <RatingBadge rating={row.rating} />
+                    <RatingBadge rating={row.rating} why={row.why} />
                   </td>
                 </tr>
               ),

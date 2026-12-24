@@ -22,6 +22,7 @@ import type {
   SecurityAlert,
   SecurityAlertView,
   SettingsGroup,
+  Why,
 } from "./types";
 
 const sum = <T>(items: T[], value: (item: T) => number) =>
@@ -47,6 +48,25 @@ function workList(records: DailyRecord[]) {
   return [...items.values()].join(", ");
 }
 
+/** The grounds the run gave for a rating, newest first. */
+function explain(records: DailyRecord[]): Why {
+  const rating = overallRating(records);
+  if (!rating) return { title: "Not rated", points: [] };
+  const rated = records.filter((r) => r.rating);
+  // Over several days, show the grounds of the days that match the average.
+  const matching = rated.filter((r) => r.rating === rating);
+  const points = [...(matching.length ? matching : rated)]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .flatMap((r) => r.reasons ?? []);
+  return {
+    title:
+      rated.length > 1
+        ? `Why ${rating} (${matching.length} of ${rated.length} daily ratings)`
+        : `Why ${rating}`,
+    points: [...new Set(points)].slice(0, 3),
+  };
+}
+
 const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
@@ -56,6 +76,12 @@ const load = cache(async () => {
   // Fixed alerts are left out of every list and count.
   return { ...data, alerts: data.alerts.filter((a) => a.status !== "Fixed") };
 });
+
+const SAMPLE_REASONS: Record<Rating, string[]> = {
+  Good: ["Built a whole feature", "Handled the difficult cases", "Added checks for permissions"],
+  Reasonable: ["One moderate change", "A few small fixes", "No complex logic"],
+  Light: ["Only text or styling changes", "No new logic", "Small in scope"],
+};
 
 async function loadAll() {
   await connection();
@@ -72,6 +98,7 @@ async function loadAll() {
       first: clock(10 * 60 + ((i * 17) % 120)),
       last: clock(10 * 60 + ((i * 17) % 120) + Math.min(r.commits - 1, 8) * 55),
       rating: RATINGS[r.commits >= 5 ? 0 : r.commits >= 2 ? 1 : 2],
+      reasons: SAMPLE_REASONS[RATINGS[r.commits >= 5 ? 0 : r.commits >= 2 ? 1 : 2]],
     })),
     alerts: sample.securityAlerts,
     // Made-up, like the ratings above.
@@ -152,7 +179,7 @@ function dayByDay(data: Dataset, records: DailyRecord[], shown: DailyRecord[]): 
         days: dates.map((date) => {
           const own = records.filter((r) => r.developerId === developer.id && r.date === date);
           if (own.length === 0) return null;
-          return own.some((r) => shown.includes(r)) ? { rating: overallRating(own) } : "other";
+          return own.some((r) => shown.includes(r)) ? { rating: overallRating(own), why: explain(own) } : "other";
         }),
       })),
   };
@@ -190,6 +217,7 @@ export async function getReport({ mode, period, productId, developerId, rating }
             ...combine(own),
             work: workList(own),
             rating: overallRating(own),
+            why: explain(own),
             // HH:MM text sorts in time order. Only meaningful for a single day.
             first: own.flatMap((r) => r.first ?? []).sort()[0],
             last: own.flatMap((r) => r.last ?? []).sort().at(-1),
@@ -237,7 +265,7 @@ export async function getReport({ mode, period, productId, developerId, rating }
           developer: findDeveloper(data, developerId),
           days: [...records]
             .sort((a, b) => a.date.localeCompare(b.date))
-            .map((r) => ({ ...r, productName: findProduct(data, r.productId).name })),
+            .map((r) => ({ ...r, why: explain([r]), productName: findProduct(data, r.productId).name })),
         }
       : undefined,
     ...combine(products),
@@ -254,6 +282,7 @@ function summarise(
     developer: findDeveloper(data, developerId),
     products: data.products.filter((p) => records.some((r) => r.productId === p.id)),
     rating: overallRating(records),
+    why: explain(records),
     alerts: alerts.filter((a) => a.developerId === developerId).length,
     ...combine(records),
   };
@@ -306,7 +335,7 @@ export async function getDeveloper(
       return { product, ...combine(own), work: workList(own) };
     }),
     days: records
-      .map((r) => ({ ...r, productName: findProduct(data, r.productId).name }))
+      .map((r) => ({ ...r, why: explain([r]), productName: findProduct(data, r.productId).name }))
       .sort((a, b) => b.date.localeCompare(a.date)),
     securityAlerts: alerts.map((a) => toAlertView(data, a)),
   };

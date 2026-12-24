@@ -1,3 +1,5 @@
+import { RatingTip } from "@/components/rating-tip";
+import type { Why } from "@/lib/types";
 import type { Rating } from "@/lib/rating";
 import { scoreTone, type Tone } from "@/lib/scores";
 import type { Severity } from "@/lib/types";
@@ -20,8 +22,12 @@ export const Score = ({ value }: { value: number }) => (
 );
 
 const ratingTone = { Good: "good", Reasonable: "info", Light: "warn" } as const;
-export const RatingBadge = ({ rating }: { rating?: Rating }) =>
+const ratingBadge = (rating?: Rating) =>
   rating ? <Badge tone={ratingTone[rating]}>{rating}</Badge> : <span className="muted">Not rated</span>;
+
+/** With `why`, the badge explains itself on hover. */
+export const RatingBadge = ({ rating, why }: { rating?: Rating; why?: Why }) =>
+  why ? <RatingTip why={why}>{ratingBadge(rating)}</RatingTip> : ratingBadge(rating);
 
 export const AlertCount = ({ count }: { count: number }) => (
   <Badge tone={count ? "bad" : "good"}>{count}</Badge>
