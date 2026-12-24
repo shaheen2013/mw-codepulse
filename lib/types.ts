@@ -79,6 +79,8 @@ export interface Report extends Scores {
   activeDevelopers: number;
   products: ProductReport[];
   summary: Summary;
+  /** Open security alerts raised in the period, for the chosen product and developer. */
+  alerts: number;
   /** Filled in when one developer is chosen. */
   single?: { developer: Developer; days: DeveloperDay[] };
 }
@@ -121,11 +123,6 @@ export interface DeveloperSummary extends Scores {
   products: Product[];
   rating?: Rating;
   alerts: number;
-}
-
-export interface DeveloperOverview extends DeveloperSummary {
-  weeks: { label: string; commits: number }[];
-  recent: { date: string; work: string }[];
 }
 
 export interface DeveloperDetail extends DeveloperSummary {

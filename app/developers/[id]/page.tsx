@@ -1,34 +1,60 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTable } from "@/components/alert-table";
-import { PageHeader, Score, Stats } from "@/components/ui";
-import { getDeveloper } from "@/lib/data";
-import { dateRange, shortDate } from "@/lib/format";
+import { DeveloperFilters } from "@/components/developer-filters";
+import { PageHeader, RatingBadge, Score, Stats } from "@/components/ui";
+import { getDeveloper, getDeveloperProducts, getDevelopers, getPeriods, getProducts } from "@/lib/data";
+import { dateRange, shortDate, timeSpan } from "@/lib/format";
+import { RATINGS } from "@/lib/rating";
 
 export async function generateMetadata({ params }: PageProps<"/developers/[id]">): Promise<Metadata> {
   const detail = await getDeveloper(decodeURIComponent((await params).id));
   return { title: `${detail?.developer.name ?? "Developer not found"} · MW CodePulse` };
 }
 
-export default async function Page({ params }: PageProps<"/developers/[id]">) {
-  const detail = await getDeveloper(decodeURIComponent((await params).id));
+export default async function Page({ params, searchParams }: PageProps<"/developers/[id]">) {
+  const id = decodeURIComponent((await params).id);
+  const query = await searchParams;
+  const [developers, worked, products, { months }] = await Promise.all([
+    getDevelopers(),
+    getDeveloperProducts(),
+    getProducts(),
+    getPeriods(),
+  ]);
+  const month = months.find((m) => m === query.month);
+  const product = products.find((p) => p.id === query.product);
+  const rating = RATINGS.find((r) => r === query.rating);
+
+  const detail = await getDeveloper(id, { month, productId: product?.id, rating });
   if (!detail) notFound();
+  const found = detail.days.length > 0;
 
   return (
     <>
-      <Link className="back" href="/developers">
-        ← All developers
-      </Link>
       <PageHeader
         title={detail.developer.name}
-        subtitle={[dateRange(detail.from, detail.to), ...(detail.developer.emails ?? [])].join(" · ")}
+        subtitle={[
+          found ? dateRange(detail.from, detail.to) : "No work for this selection",
+          ...(detail.developer.emails ?? []),
+        ].join(" · ")}
+      />
+      <DeveloperFilters
+        developers={developers}
+        products={products}
+        worked={worked}
+        months={months}
+        selected={{
+          developer: id,
+          month: month ?? "all",
+          product: product?.id ?? "all",
+          rating: rating ?? "all",
+        }}
       />
       <Stats
         items={[
           { label: "Commits", value: String(detail.commits) },
-          { label: "Code quality", value: `${detail.quality.toFixed(1)} / 10` },
-          { label: "Security score", value: `${detail.security.toFixed(1)} / 10` },
+          { label: "Code quality", value: found ? `${detail.quality.toFixed(1)} / 10` : "—" },
+          { label: "Security score", value: found ? `${detail.security.toFixed(1)} / 10` : "—" },
           { label: "Security alerts", value: String(detail.alerts) },
         ]}
       />
@@ -65,7 +91,7 @@ export default async function Page({ params }: PageProps<"/developers/[id]">) {
         </table>
       </section>
 
-      <section className="card">
+      <section className="card" id="alerts">
         <h2>Security alerts</h2>
         {detail.securityAlerts.length ? (
           <AlertTable alerts={detail.securityAlerts} />
@@ -82,7 +108,11 @@ export default async function Page({ params }: PageProps<"/developers/[id]">) {
               <th>Date</th>
               <th>Product</th>
               <th>Commits</th>
+              <th>First to last</th>
               <th>Work done</th>
+              <th>Quality</th>
+              <th>Security</th>
+              <th>Rating</th>
             </tr>
           </thead>
           <tbody>
@@ -91,8 +121,18 @@ export default async function Page({ params }: PageProps<"/developers/[id]">) {
                 <td className="title">{shortDate(day.date)}</td>
                 <td data-label="Product">{day.productName}</td>
                 <td data-label="Commits">{day.commits}</td>
+                <td data-label="First to last">{timeSpan(day.first, day.last)}</td>
                 <td data-label="Work done" className="wide">
                   {day.work}
+                </td>
+                <td data-label="Quality">
+                  <Score value={day.quality} />
+                </td>
+                <td data-label="Security">
+                  <Score value={day.security} />
+                </td>
+                <td data-label="Rating">
+                  <RatingBadge rating={day.rating} />
                 </td>
               </tr>
             ))}

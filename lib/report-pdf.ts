@@ -19,7 +19,7 @@ const RATING_TONE = { Good: "good", Reasonable: "info", Light: "warn" } as const
 export function downloadReportPdf(report: Report, subtitle: string, fileName: string) {
   const doc = new jsPDF({ orientation: "landscape" });
 
-  doc.setFontSize(16).text("MW CodePulse: Engineering Report", 14, 16);
+  doc.setFontSize(16).text("MW CodePulse: Performance Report", 14, 16);
   doc.setFontSize(10).text(subtitle, 14, 23);
   doc.text(
     [
@@ -37,6 +37,29 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
   let y = 40;
   /** Where the next table can start, after the one just drawn. */
   const below = () => (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
+
+  // One day starts with the short rating list, the weakest first, as on screen.
+  if (report.from === report.to) {
+    const order = { Light: 0, Reasonable: 1, Good: 2 };
+    const rows = report.products
+      .flatMap(({ product, developers }) => developers.map((row) => ({ product, ...row })))
+      .sort((a, b) => (a.rating ? order[a.rating] : 3) - (b.rating ? order[b.rating] : 3));
+    doc.setFontSize(12).text("Rating", 14, y);
+    autoTable(doc, {
+      startY: y + 3,
+      head: [["Developer", "Product", "Rating"]],
+      body: rows.map((row) => [row.developer.name, row.product.name, row.rating ?? "Not rated"]),
+      headStyles: { fillColor: [51, 70, 211] },
+      didParseCell: ({ section, column, row, cell }) => {
+        const rating = rows[row.index]?.rating;
+        if (section !== "body" || column.index !== 2 || !rating) return;
+        cell.styles.fillColor = COLOURS[RATING_TONE[rating]].fill;
+        cell.styles.textColor = COLOURS[RATING_TONE[rating]].text;
+        cell.styles.fontStyle = "bold";
+      },
+    });
+    y = below();
+  }
 
   // A monthly report starts with the day by day summary, ten days to a table.
   const { dates, rows } = report.summary;

@@ -3,7 +3,7 @@
 import { connection } from "next/server";
 import { cache } from "react";
 import { hasDatabase } from "./db";
-import { overallRating, RATINGS } from "./rating";
+import { overallRating, RATINGS, type Rating } from "./rating";
 import * as sample from "./sample-data";
 import { readStored } from "./store";
 import { SCORE_THRESHOLDS } from "./scores";
@@ -11,7 +11,6 @@ import type {
   DailyRecord,
   Developer,
   DeveloperDetail,
-  DeveloperOverview,
   DeveloperRow,
   DeveloperSummary,
   Product,
@@ -103,6 +102,16 @@ export async function getDevelopers(): Promise<Developer[]> {
   return (await load()).developers;
 }
 
+/** The ids of the products each developer has worked on. */
+export async function getDeveloperProducts(): Promise<Record<string, string[]>> {
+  const map: Record<string, string[]> = {};
+  for (const { developerId, productId } of (await load()).records) {
+    const own = (map[developerId] ??= []);
+    if (!own.includes(productId)) own.push(productId);
+  }
+  return map;
+}
+
 export async function getPeriods(): Promise<{ latestDate: string; months: string[] }> {
   const all = dates(await load());
   return {
@@ -111,6 +120,14 @@ export async function getPeriods(): Promise<{ latestDate: string; months: string
   };
 }
 
+/** Sorts Light, Reasonable, Good, then unrated. Fewer commits first within a rating. */
+function lowestFirst(a: Ranked, b: Ranked) {
+  const order = { Light: 0, Reasonable: 1, Good: 2 };
+  const rank = (p: Ranked) => (p.rating ? order[p.rating] : 3);
+  return rank(a) - rank(b) || a.commits - b.commits;
+}
+type Ranked = { rating?: Rating; commits: number };
+
 /** `records` are all the chosen ones, `shown` those that pass the rating filter. */
 function dayByDay(data: Dataset, records: DailyRecord[], shown: DailyRecord[]): Summary {
   const dates = [...new Set(shown.map((r) => r.date))].sort();
@@ -118,7 +135,12 @@ function dayByDay(data: Dataset, records: DailyRecord[], shown: DailyRecord[]): 
     dates,
     rows: data.developers
       .filter((developer) => shown.some((r) => r.developerId === developer.id))
-      .map((developer) => ({
+      .map((developer) => {
+        const own = shown.filter((r) => r.developerId === developer.id);
+        return { developer, rating: overallRating(own), commits: sum(own, (r) => r.commits) };
+      })
+      .sort(lowestFirst)
+      .map(({ developer }) => ({
         developer,
         days: dates.map((date) => {
           const own = records.filter((r) => r.developerId === developer.id && r.date === date);
@@ -169,7 +191,7 @@ export async function getReport({ mode, period, productId, developerId, rating }
           },
         ];
       })
-      .sort((a, b) => b.commits - a.commits);
+      .sort(lowestFirst);
 
     // A product's score is the plain average of its developers' scores.
     return [
@@ -190,6 +212,11 @@ export async function getReport({ mode, period, productId, developerId, rating }
     activeDevelopers: new Set(records.map((r) => r.developerId)).size,
     products,
     summary: dayByDay(data, chosen, records),
+    alerts: alerts.filter(
+      (a) =>
+        (!productId || a.productId === productId) &&
+        (!developerId || a.developerId === developerId),
+    ).length,
     single: developerId
       ? {
           developer: findDeveloper(data, developerId),
@@ -217,64 +244,42 @@ function summarise(
   };
 }
 
-/** Commits in days 1-7, 8-14 and so on, up to the last day that has data. */
-function byWeek(records: DailyRecord[], lastDay: number) {
-  const starts = [1, 8, 15, 22, 29].filter((start) => start <= lastDay);
-  return starts.map((start) => {
-    const end = Math.min(start + 6, lastDay);
-    return {
-      label: start === end ? String(start) : `${start}-${end}`,
-      commits: sum(
-        records.filter((r) => {
-          const day = Number(r.date.slice(8));
-          return day >= start && day <= end;
-        }),
-        (r) => r.commits,
-      ),
-    };
-  });
-}
-
-/** Developers with commits in one month, most commits first. */
+/** Developers with commits in one month, the lowest rating first. */
 export async function getDeveloperOverview(
   month: string,
   productId?: string,
-): Promise<DeveloperOverview[]> {
+): Promise<DeveloperSummary[]> {
   const data = await load();
-  const inMonth = data.records.filter((r) => r.date.startsWith(month));
-  if (inMonth.length === 0) return [];
-
-  const lastDay = Math.max(...inMonth.map((r) => Number(r.date.slice(8))));
-  const records = inMonth.filter((r) => !productId || r.productId === productId);
-  const alerts = data.alerts.filter(
-    (a) => a.date.startsWith(month) && (!productId || a.productId === productId),
-  );
+  const chosen = (item: { date: string; productId: string }) =>
+    item.date.startsWith(month) && (!productId || item.productId === productId);
+  const records = data.records.filter(chosen);
+  const alerts = data.alerts.filter(chosen);
 
   return data.developers
     .flatMap((developer) => {
       const own = records.filter((r) => r.developerId === developer.id);
-      if (own.length === 0) return [];
-      const recentDates = [...new Set(own.map((r) => r.date))].sort().reverse().slice(0, 3);
-      return [
-        {
-          ...summarise(data, developer.id, own, alerts),
-          weeks: byWeek(own, lastDay),
-          recent: recentDates.map((date) => ({
-            date,
-            work: workList(own.filter((r) => r.date === date)),
-          })),
-        },
-      ];
+      return own.length ? [summarise(data, developer.id, own, alerts)] : [];
     })
-    .sort((a, b) => b.commits - a.commits);
+    .sort(lowestFirst);
 }
 
-export async function getDeveloper(id: string): Promise<DeveloperDetail | null> {
+/** Returns null for an unknown developer. A filter that matches nothing gives empty lists. */
+export async function getDeveloper(
+  id: string,
+  { month, productId, rating }: { month?: string; productId?: string; rating?: Rating } = {},
+): Promise<DeveloperDetail | null> {
   const data = await load();
-  const records = data.records.filter((r) => r.developerId === id);
-  if (records.length === 0) return null;
+  if (!data.records.some((r) => r.developerId === id)) return null;
 
-  const summary = summarise(data, id, records, data.alerts);
+  const chosen = (item: { developerId: string; date: string; productId: string }) =>
+    item.developerId === id &&
+    (!month || item.date.startsWith(month)) &&
+    (!productId || item.productId === productId);
+  const records = data.records.filter((r) => chosen(r) && (!rating || r.rating === rating));
+  // Alerts have no rating, so that filter leaves them alone.
+  const alerts = data.alerts.filter(chosen);
+
+  const summary = summarise(data, id, records, alerts);
   const days = records.map((r) => r.date).sort();
 
   return {
@@ -288,9 +293,7 @@ export async function getDeveloper(id: string): Promise<DeveloperDetail | null> 
     days: records
       .map((r) => ({ ...r, productName: findProduct(data, r.productId).name }))
       .sort((a, b) => b.date.localeCompare(a.date)),
-    securityAlerts: data.alerts
-      .filter((a) => a.developerId === id)
-      .map((a) => toAlertView(data, a)),
+    securityAlerts: alerts.map((a) => toAlertView(data, a)),
   };
 }
 

@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: PageProps<"/developers">) {
     <>
       <PageHeader
         title="Developers"
-        subtitle={`${monthName(month)}. Click a developer to see details`}
+        subtitle={`${monthName(month)}. Click a developer to open their page`}
       />
       <DevelopersView
         developers={developers}

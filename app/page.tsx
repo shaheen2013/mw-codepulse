@@ -2,11 +2,11 @@ import { Suspense } from "react";
 import { ReportFilters } from "@/components/report-filters";
 import { ReportView } from "@/components/report-view";
 import { PageHeader } from "@/components/ui";
-import { getDevelopers, getPeriods, getProducts, getReport, isSampleData } from "@/lib/data";
+import { getDeveloperProducts, getDevelopers, getPeriods, getProducts, getReport, isSampleData } from "@/lib/data";
 import { RATINGS } from "@/lib/rating";
 import { dateRange, longDate, monthName } from "@/lib/format";
 
-const TITLE = "Engineering Report";
+const TITLE = "Performance Report";
 
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
@@ -27,9 +27,10 @@ async function ReportPage({ searchParams }: Pick<PageProps<"/">, "searchParams">
     return typeof value === "string" ? value : "";
   };
 
-  const [products, developers, { latestDate, months }] = await Promise.all([
+  const [products, developers, worked, { latestDate, months }] = await Promise.all([
     getProducts(),
     getDevelopers(),
+    getDeveloperProducts(),
     getPeriods(),
   ]);
 
@@ -52,6 +53,12 @@ async function ReportPage({ searchParams }: Pick<PageProps<"/">, "searchParams">
     rating,
   });
 
+  const alertsQuery = new URLSearchParams({
+    period,
+    ...(productId === "all" ? {} : { product: productId }),
+    ...(developerId === "all" ? {} : { developer: developerId }),
+  });
+
   const periodLabel =
     mode === "daily" ? longDate(date) : report ? dateRange(report.from, report.to) : monthName(month);
   const productLabel =
@@ -66,6 +73,7 @@ async function ReportPage({ searchParams }: Pick<PageProps<"/">, "searchParams">
       <ReportFilters
         products={products}
         developers={developers}
+        worked={worked}
         months={months}
         applied={{
           mode,
@@ -80,7 +88,9 @@ async function ReportPage({ searchParams }: Pick<PageProps<"/">, "searchParams">
         isSample={isSample}
       />
       {report ? (
-        <ReportView report={report} single={Boolean(product)} monthly={mode === "monthly"} rating={rating} />
+        <ReportView report={report} single={Boolean(product)} monthly={mode === "monthly"} rating={rating}
+          alertsUrl={`/alerts?${alertsQuery}`}
+        />
       ) : (
         <p className="card empty">No data for this selection.</p>
       )}

@@ -40,11 +40,24 @@ its repository name.
   secrets and data access, and judge quality from a sample of the rest.
 - Do not install dependencies, build or run tests.
 
+## Send one product at a time
+
+Finish a product and send it before you start the next, so that work already done
+is saved if the run stops early.
+
+- Do steps 3 to 5 for one product, then move to the next.
+- All repositories of a product go in the same request. Never send a product
+  twice for one date in separate parts: the second request replaces the first.
+- A repository that is not in the table is a product of its own.
+- A product with no commits that day needs no request.
+- Use the same spelling of each name in every request.
+- At the end, list which products were saved and which were not.
+
 ## Steps
 
 1. The report date is yesterday in Asia/Dhaka, unless a message names another
    date or a range of dates. For a range, do these steps once for each day, oldest
-   first, with one request per day. Take the commits authored on the report
+   first. Take the commits authored on the report
    date (00:00 to 23:59, UTC+6) on any branch. Skip merge commits and bots, and
    count a commit once even if it is on several branches. Make sure the clone
    has that history (`git fetch --all`, unshallow if needed).
@@ -59,7 +72,7 @@ its repository name.
    - `work`: short phrases separated by ", ", for example "Invoice filters, mail fixes".
    - `quality` and `security`: from 0 to 10, one decimal, using the rules below.
    - `rating`: Good, Reasonable or Light, using the rules below.
-   Also list every connected repository in `repos`, with its product and its
+   Also list each of the product's repositories in `repos`, with its product and its
    GitHub address as `https://github.com/owner/name`. Take owner and name from the
    end of `git remote get-url origin`, without `.git`, and leave out any proxy
    host or login in that address.
@@ -70,7 +83,7 @@ its repository name.
 4. Report security problems added by the day's commits as alerts. For an alert
    from step 2: if the code now fixes it, send it with the same `id` and status
    "Fixed". If nothing changed, leave it out. Never create a second alert for it.
-5. Send everything in one request, even when there were no commits (empty lists):
+5. Send the product's `report.json`:
 
        curl -sS -X POST "$DASHBOARD_URL/api/reports" \
          -H "Authorization: Bearer $INGEST_TOKEN" \

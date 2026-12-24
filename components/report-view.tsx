@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { initials, timeSpan, weekDay } from "@/lib/format";
+import { initials, longDate, timeSpan, weekDay } from "@/lib/format";
 import { AlertCount, Badge, RatingBadge, Score, Stats } from "@/components/ui";
 import type { Rating } from "@/lib/rating";
 import type { Product, ProductReport, Report, Summary } from "@/lib/types";
@@ -9,11 +9,14 @@ export function ReportView({
   single,
   monthly,
   rating,
+  alertsUrl,
 }: {
   report: Report;
   single: boolean;
   monthly: boolean;
   rating?: Rating;
+  /** The Security Alerts page for the same period and filters. */
+  alertsUrl: string;
 }) {
   const { products } = report;
 
@@ -34,17 +37,27 @@ export function ReportView({
             : { label: "Active developers", value: String(report.activeDevelopers) },
           { label: "Code quality", value: `${report.quality.toFixed(1)} / 10` },
           { label: "Security score", value: `${report.security.toFixed(1)} / 10` },
+          {
+            label: "Security alerts",
+            value: String(report.alerts),
+            note: report.alerts ? "click to see them" : "none open",
+            href: alertsUrl,
+          },
         ]}
       />
+      {report.from === report.to && <RatingList report={report} />}
       {monthly &&
         (report.single ? (
           <DaysTable {...report.single} />
         ) : (
           <SummaryTable summary={report.summary} />
         ))}
-      {products.map((item) => (
-        <ProductTable key={item.product.id} item={item} oneDay={report.from === report.to} />
-      ))}
+      <details className="more">
+        <summary>All details by product</summary>
+        {products.map((item) => (
+          <ProductTable key={item.product.id} item={item} oneDay={report.from === report.to} />
+        ))}
+      </details>
       {rating && (
         <p className="muted footnote">Commits and scores count only the work rated {rating}.</p>
       )}
@@ -94,6 +107,45 @@ function SummaryTable({ summary: { dates, rows } }: { summary: Summary }) {
         <strong>Reasonable</strong>: in line with a working day. <strong>Light</strong>: only small,
         simple changes. <strong>No commits</strong>: nothing found in the connected repositories.
       </p>
+    </section>
+  );
+}
+
+/** One day's ratings in the shortest form, the weakest first. */
+function RatingList({ report }: { report: Report }) {
+  const order = { Light: 0, Reasonable: 1, Good: 2 };
+  const rows = report.products
+    .flatMap(({ product, developers }) => developers.map((row) => ({ product, ...row })))
+    .sort((a, b) => (a.rating ? order[a.rating] : 3) - (b.rating ? order[b.rating] : 3));
+
+  return (
+    <section className="card">
+      <h2>Rating, {longDate(report.from)}</h2>
+      <table className="ratings">
+        <thead>
+          <tr>
+            <th>Developer</th>
+            <th>Product</th>
+            <th>Rating</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.product.id}-${row.developer.id}`} className="clickable">
+              <td className="title">
+                {/* The link is stretched over the whole row in CSS. */}
+                <Link className="row-link" href={`/developers/${row.developer.id}`}>
+                  {row.developer.name}
+                </Link>
+              </td>
+              <td data-label="Product">{row.product.name}</td>
+              <td data-label="Rating">
+                <RatingBadge rating={row.rating} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

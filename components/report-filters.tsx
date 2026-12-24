@@ -18,6 +18,8 @@ interface Values {
 interface Props {
   products: Product[];
   developers: Developer[];
+  /** Product ids by developer id. */
+  worked: Record<string, string[]>;
   months: string[];
   /** The values the report on screen was loaded with. */
   applied: Values;
@@ -26,7 +28,7 @@ interface Props {
   isSample: boolean;
 }
 
-export function ReportFilters({ products, developers, months, applied, report, subtitle, isSample }: Props) {
+export function ReportFilters({ products, developers, worked, months, applied, report, subtitle, isSample }: Props) {
   const router = useRouter();
   const [loading, startTransition] = useTransition();
   const [downloading, setDownloading] = useState(false);
@@ -43,6 +45,9 @@ export function ReportFilters({ products, developers, months, applied, report, s
   /** Every change loads the matching data straight away. */
   function change(patch: Partial<Values>) {
     const next = { ...values, ...patch };
+    // A product the newly chosen developer has not worked on would show nothing.
+    if (patch.developer && patch.developer !== "all" && !worked[patch.developer]?.includes(next.product))
+      next.product = "all";
     setValues(next);
     // A date that is still being typed has a year such as 0002.
     if (next.mode === "daily" && !(next.date >= "2000-01-01")) return;
@@ -113,7 +118,9 @@ export function ReportFilters({ products, developers, months, applied, report, s
           onChange={(e) => change({ product: e.target.value })}
         >
           <option value="all">All products</option>
-          {products.map((p) => (
+          {products
+            .filter((p) => values.developer === "all" || worked[values.developer]?.includes(p.id))
+            .map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
