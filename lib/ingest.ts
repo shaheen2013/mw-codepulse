@@ -1,0 +1,108 @@
+// Checks the body that the scheduled run sends to POST /api/reports.
+import { createHash } from "node:crypto";
+import { RATINGS, type Rating } from "./rating";
+import type { AlertStatus, Severity } from "./types";
+
+export interface IngestPayload {
+  date: string;
+  records: {
+    product: string;
+    developer: string;
+    commits: number;
+    work: string;
+    quality: number;
+    security: number;
+    rating?: Rating;
+    first?: string;
+    last?: string;
+  }[];
+  alerts: {
+    id: string;
+    product: string;
+    developer: string;
+    severity: Severity;
+    issue: string;
+    fix: string;
+    status: AlertStatus;
+  }[];
+}
+
+const SEVERITIES = ["Critical", "High", "Medium", "Low"];
+const STATUSES = ["Open", "In progress", "Fixed"];
+
+export function parseIngest(body: unknown): { data: IngestPayload } | { errors: string[] } {
+  const errors: string[] = [];
+  const object = (value: unknown) =>
+    (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+
+  const text = (value: unknown, path: string) => {
+    if (typeof value === "string" && value.trim()) return value.trim().slice(0, 500);
+    errors.push(`${path} must be a non-empty string`);
+    return "";
+  };
+  const number = (value: unknown, path: string, max: number, whole = false) => {
+    const ok =
+      typeof value === "number" && value >= 0 && value <= max && (!whole || Number.isInteger(value));
+    if (!ok) errors.push(`${path} must be ${whole ? "a whole number" : "a number"} from 0 to ${max}`);
+    return ok ? (value as number) : 0;
+  };
+  const oneOf = <T extends string>(value: unknown, path: string, allowed: string[]) => {
+    if (!allowed.includes(value as string)) errors.push(`${path} must be one of ${allowed.join(", ")}`);
+    return value as T;
+  };
+  const time = (value: unknown, path: string) => {
+    if (value == null) return undefined;
+    if (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
+    errors.push(`${path} must be a time written as HH:MM`);
+    return undefined;
+  };
+  const list = (value: unknown, path: string) => {
+    if (Array.isArray(value) && value.length <= 500) return value.map(object);
+    errors.push(`${path} must be a list of at most 500 items`);
+    return [];
+  };
+
+  const root = object(body);
+  const date = text(root.date, "date");
+  // Rejects dates that do not exist, such as 31 February.
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(+parsed) || !parsed.toISOString().startsWith(date))
+    errors.push("date must be a real date written as YYYY-MM-DD");
+
+  const records = list(root.records, "records").map((r, i) => ({
+    product: text(r.product, `records[${i}].product`),
+    developer: text(r.developer, `records[${i}].developer`),
+    commits: number(r.commits, `records[${i}].commits`, 10000, true),
+    work: text(r.work, `records[${i}].work`),
+    quality: number(r.quality, `records[${i}].quality`, 10),
+    security: number(r.security, `records[${i}].security`, 10),
+    rating: r.rating == null ? undefined : oneOf<Rating>(r.rating, `records[${i}].rating`, RATINGS),
+    first: time(r.first, `records[${i}].first`),
+    last: time(r.last, `records[${i}].last`),
+  }));
+
+  const seen = new Set<string>();
+  for (const r of records) {
+    const key = `${r.product}\n${r.developer}`.toLowerCase();
+    if (seen.has(key)) errors.push(`${r.developer} appears twice for ${r.product}`);
+    seen.add(key);
+  }
+
+  const alerts = list(root.alerts ?? [], "alerts").map((a, i) => {
+    const alert = {
+      product: text(a.product, `alerts[${i}].product`),
+      developer: text(a.developer, `alerts[${i}].developer`),
+      severity: oneOf<Severity>(a.severity, `alerts[${i}].severity`, SEVERITIES),
+      issue: text(a.issue, `alerts[${i}].issue`),
+      fix: text(a.fix, `alerts[${i}].fix`),
+      status: oneOf<AlertStatus>(a.status ?? "Open", `alerts[${i}].status`, STATUSES),
+    };
+    const id =
+      typeof a.id === "string" && a.id
+        ? a.id
+        : createHash("sha256").update(`${alert.product}\n${alert.issue}`.toLowerCase()).digest("hex").slice(0, 16);
+    return { id, ...alert };
+  });
+
+  return errors.length ? { errors } : { data: { date, records, alerts } };
+}
