@@ -5,6 +5,8 @@ export type ReportMode = "daily" | "monthly";
 export interface Product {
   id: string;
   name: string;
+  /** GitHub addresses of its repositories, as sent by the scheduled run. */
+  repos?: string[];
 }
 
 export interface Developer {
@@ -12,6 +14,8 @@ export interface Developer {
   name: string;
   /** How the person was matched to their Git author, when known. */
   note?: string;
+  /** Git author emails, as sent by the scheduled run. */
+  emails?: string[];
 }
 
 /** One developer's work on one product on one day. */

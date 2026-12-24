@@ -152,6 +152,11 @@ function Details({
   return (
     <aside className="card details" ref={ref} aria-live="polite">
       <h2>{developer.name}</h2>
+      {developer.emails?.map((email) => (
+        <p key={email} className="email muted">
+          <a href={`mailto:${email}`}>{email}</a>
+        </p>
+      ))}
       {developer.note && <p className="muted small">{developer.note}</p>}
       <p className="scores">
         Quality <Score value={quality} /> Security <Score value={security} />

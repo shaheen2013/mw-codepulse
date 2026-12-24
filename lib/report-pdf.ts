@@ -127,7 +127,7 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
         ["Developer", "Commits", ...(oneDay ? ["First to last"] : []), "Work done", "Quality", "Security", "Alerts", "Rating"],
       ],
       body: developers.map((row) => [
-        row.developer.name,
+        [row.developer.name, ...(row.developer.emails ?? [])].join("\n"),
         row.commits,
         ...(oneDay ? [timeSpan(row.first, row.last)] : []),
         row.work,

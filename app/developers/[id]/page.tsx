@@ -20,7 +20,10 @@ export default async function Page({ params }: PageProps<"/developers/[id]">) {
       <Link className="back" href="/developers">
         ← All developers
       </Link>
-      <PageHeader title={detail.developer.name} subtitle={dateRange(detail.from, detail.to)} />
+      <PageHeader
+        title={detail.developer.name}
+        subtitle={[dateRange(detail.from, detail.to), ...(detail.developer.emails ?? [])].join(" · ")}
+      />
       <Stats
         items={[
           { label: "Commits", value: String(detail.commits) },

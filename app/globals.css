@@ -640,6 +640,11 @@ tr.selected {
   }
 }
 
+.repo + .repo {
+  margin-left: 0.75rem;
+  font-size: 0.8125rem;
+}
+
 .repo:hover {
   text-decoration: underline;
 }
@@ -647,4 +652,10 @@ tr.selected {
 .repo span {
   color: var(--muted);
   font-weight: 400;
+}
+
+.email {
+  font-size: 0.75rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }

@@ -25,6 +25,8 @@ export interface IngestPayload {
     fix: string;
     status: AlertStatus;
   }[];
+  repos: { product: string; url: string }[];
+  developers: { developer: string; email: string }[];
 }
 
 const SEVERITIES = ["Critical", "High", "Medium", "Low"];
@@ -104,5 +106,22 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
     return { id, ...alert };
   });
 
-  return errors.length ? { errors } : { data: { date, records, alerts } };
+  const repos = list(root.repos ?? [], "repos").map((r, i) => {
+    const product = text(r.product, `repos[${i}].product`);
+    const url = text(r.url, `repos[${i}].url`).replace(/(\.git)?\/?$/, "");
+    // Shown as a link on the dashboard, so only a plain GitHub address is accepted.
+    if (url && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(url))
+      errors.push(`repos[${i}].url must look like https://github.com/owner/name`);
+    return { product, url };
+  });
+
+  const developers = list(root.developers ?? [], "developers").map((d, i) => {
+    const developer = text(d.developer, `developers[${i}].developer`);
+    const email = text(d.email, `developers[${i}].email`).toLowerCase();
+    if (email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))
+      errors.push(`developers[${i}].email must be an email address`);
+    return { developer, email };
+  });
+
+  return errors.length ? { errors } : { data: { date, records, alerts, repos, developers } };
 }

@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { repoUrl } from "@/lib/repos";
 import { initials, timeSpan, weekDay } from "@/lib/format";
 import { AlertCount, Badge, RatingBadge, Score, Stats } from "@/components/ui";
 import type { Rating } from "@/lib/rating";
-import type { ProductReport, Report, Summary } from "@/lib/types";
+import type { Product, ProductReport, Report, Summary } from "@/lib/types";
 
 export function ReportView({
   report,
@@ -143,15 +142,14 @@ function DaysTable({ developer, days }: NonNullable<Report["single"]>) {
   );
 }
 
-/** Opens the product's repository on GitHub in a new tab. */
-function ProductName({ name }: { name: string }) {
-  const url = repoUrl(name);
-  if (!url) return name;
-  return (
-    <a className="repo" href={url} target="_blank" rel="noreferrer" title="Open on GitHub">
-      {name} <span aria-hidden>↗</span>
+/** The name opens the product's repository on GitHub. More repositories are listed after it. */
+function ProductName({ name, repos = [] }: Product) {
+  if (repos.length === 0) return name;
+  return repos.map((url, i) => (
+    <a key={url} className="repo" href={url} target="_blank" rel="noreferrer" title={url}>
+      {i === 0 ? name : url.split("/").pop()} <span aria-hidden>↗</span>
     </a>
-  );
+  ));
 }
 
 function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }) {
@@ -160,7 +158,7 @@ function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }
   return (
     <section className="card">
       <h2>
-        <ProductName name={item.product.name} />
+        <ProductName {...item.product} />
       </h2>
       <table className="report">
         <colgroup>
@@ -190,6 +188,11 @@ function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }
                   </span>
                   {row.developer.name}
                 </Link>
+                {row.developer.emails?.map((email) => (
+                  <div key={email} className="email muted">
+                    {email}
+                  </div>
+                ))}
               </td>
               <td data-label="Commits">{row.commits}</td>
               {oneDay && <td data-label="First to last">{timeSpan(row.first, row.last)}</td>}

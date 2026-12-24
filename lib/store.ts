@@ -29,6 +29,14 @@ const SCHEMA: Statement[] = [
       fix text not null,
       status text not null
     )`],
+  [`create table if not exists developer_emails (
+      email text primary key,
+      developer text not null
+    )`],
+  [`create table if not exists product_repos (
+      url text primary key,
+      product text not null
+    )`],
 ];
 
 /** Creates the tables on first use, so a new database needs no setup step. */
@@ -44,12 +52,14 @@ export const slug = (name: string) =>
     .replace(/^-|-$/g, "");
 
 export async function readStored() {
-  const [records, alerts] = await run([
+  const [records, alerts, repos, emails] = await run([
     [`select date::text as date, product, developer, commits, work, quality, security, rating,
           first_at, last_at
         from daily_records`],
     [`select id, date::text as date, product, developer, severity, issue, fix, status
         from security_alerts`],
+    ["select product, url from product_repos order by url"],
+    ["select developer, email from developer_emails order by email"],
   ]);
 
   // Names are stored; ids are derived from them.
@@ -59,8 +69,14 @@ export async function readStored() {
       .sort((a, b) => a.name.localeCompare(b.name));
 
   return {
-    products: names("product"),
-    developers: names("developer"),
+    products: names("product").map((p) => ({
+      ...p,
+      repos: repos.filter((r) => slug(String(r.product)) === p.id).map((r) => String(r.url)),
+    })),
+    developers: names("developer").map((d) => ({
+      ...d,
+      emails: emails.filter((e) => slug(String(e.developer)) === d.id).map((e) => String(e.email)),
+    })),
     records: records.map(
       (r): DailyRecord => ({
         date: String(r.date),
@@ -91,9 +107,25 @@ export async function readStored() {
 }
 
 /** Saving the same day again replaces it, so a repeated run never counts twice. */
-export async function saveReport({ date, records, alerts }: IngestPayload) {
+export async function saveReport({ date, records, alerts, repos, developers }: IngestPayload) {
   const products = [...new Set(records.map((r) => r.product))];
   await run([
+    // An email belongs to one developer, the one it was last sent with.
+    ...developers.map(
+      (d): Statement => [
+        `insert into developer_emails (email, developer) values ($1, $2)
+         on conflict (email) do update set developer = excluded.developer`,
+        [d.email, d.developer],
+      ],
+    ),
+    // A repository belongs to one product, the one it was last sent with.
+    ...repos.map(
+      (r): Statement => [
+        `insert into product_repos (url, product) values ($1, $2)
+         on conflict (url) do update set product = excluded.product`,
+        [r.url, r.product],
+      ],
+    ),
     ...products.map(
       (product): Statement => [
         "delete from daily_records where date = $1 and product = $2",

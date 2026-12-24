@@ -59,6 +59,14 @@ its repository name.
    - `work`: short phrases separated by ", ", for example "Invoice filters, mail fixes".
    - `quality` and `security`: from 0 to 10, one decimal, using the rules below.
    - `rating`: Good, Reasonable or Light, using the rules below.
+   Also list every connected repository in `repos`, with its product and its
+   GitHub address as `https://github.com/owner/name`. Take owner and name from the
+   end of `git remote get-url origin`, without `.git`, and leave out any proxy
+   host or login in that address.
+   List each author of the day's commits in `developers` too, with the same
+   spelling as in `records` and the email of their commits (`git log` with
+   `--format=%ae`), one entry for each email. Leave out addresses ending in
+   `users.noreply.github.com`.
 4. Report security problems added by the day's commits as alerts. For an alert
    from step 2: if the code now fixes it, send it with the same `id` and status
    "Fixed". If nothing changed, leave it out. Never create a second alert for it.
@@ -88,6 +96,12 @@ its repository name.
           "security": 8.0,
           "rating": "Reasonable"
         }
+      ],
+      "repos": [
+        { "product": "PMS", "url": "https://github.com/owner/pms-frontend" }
+      ],
+      "developers": [
+        { "developer": "Full Name", "email": "name@example.com" }
       ],
       "alerts": [
         {
