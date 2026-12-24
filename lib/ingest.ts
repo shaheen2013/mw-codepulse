@@ -1,7 +1,7 @@
 // Checks the body that the scheduled run sends to POST /api/reports.
 import { createHash } from "node:crypto";
 import { RATINGS, type Rating } from "./rating";
-import type { AlertStatus, Severity } from "./types";
+import type { AlertStatus, Severity, TokenUsage } from "./types";
 
 export interface IngestPayload {
   date: string;
@@ -27,6 +27,7 @@ export interface IngestPayload {
   }[];
   repos: { product: string; url: string }[];
   developers: { developer: string; email: string }[];
+  usage?: TokenUsage;
 }
 
 const SEVERITIES = ["Critical", "High", "Medium", "Low"];
@@ -123,5 +124,17 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
     return { developer, email };
   });
 
-  return errors.length ? { errors } : { data: { date, records, alerts, repos, developers } };
+  const count = (value: unknown, path: string) => number(value, path, 1e12, true);
+  const usage =
+    root.usage == null
+      ? undefined
+      : {
+          input: count(object(root.usage).input, "usage.input"),
+          cached: count(object(root.usage).cached, "usage.cached"),
+          output: count(object(root.usage).output, "usage.output"),
+        };
+
+  return errors.length
+    ? { errors }
+    : { data: { date, records, alerts, repos, developers, usage } };
 }

@@ -72,6 +72,13 @@ export interface ProductReport extends Scores {
   developers: DeveloperRow[];
 }
 
+/** Claude tokens the scheduled run used. `cached` is text read again from its cache. */
+export interface TokenUsage {
+  input: number;
+  cached: number;
+  output: number;
+}
+
 export interface Report extends Scores {
   /** First and last day that has data in the chosen period. */
   from: string;
@@ -81,6 +88,8 @@ export interface Report extends Scores {
   summary: Summary;
   /** Open security alerts raised in the period, for the chosen product and developer. */
   alerts: number;
+  /** Of the whole run, whatever the filters are. Missing if the run did not report it. */
+  tokens?: TokenUsage;
   /** Filled in when one developer is chosen. */
   single?: { developer: Developer; days: DeveloperDay[] };
 }

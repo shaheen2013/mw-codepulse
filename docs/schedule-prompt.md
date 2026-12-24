@@ -93,6 +93,21 @@ is saved if the run stops early.
    A reply with `saved` means it worked. On a 400, fix what the reply lists and
    send again. On any other failure, stop and report it.
 
+## Token usage
+
+After all products of a report date are sent, tell the dashboard how many tokens
+this run has used. Add them up from the session log:
+
+    node -e 'const fs=require("fs"),p=require("path");const root=p.join(process.env.CLAUDE_CONFIG_DIR||p.join(require("os").homedir(),".claude"),"projects");const seen=new Map();for(const f of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith(".jsonl")))for(const line of fs.readFileSync(p.join(root,f),"utf8").split("\n")){try{const m=JSON.parse(line).message;if(m.usage)seen.set(m.id,m.usage)}catch{}}const t={input:0,cached:0,output:0};for(const u of seen.values()){t.input+=(u.input_tokens||0)+(u.cache_creation_input_tokens||0);t.cached+=u.cache_read_input_tokens||0;t.output+=u.output_tokens||0}console.log(JSON.stringify(t))'
+
+This script only adds numbers. Send its result for the report date:
+
+    { "date": "2026-12-22", "records": [], "usage": { "input": 0, "cached": 0, "output": 0 } }
+
+For a range of dates, run it before and after each date and send the difference
+for that date. If the script finds nothing (all zeros) or fails, send no
+`usage`. Never estimate the numbers.
+
 ## report.json
 
     {

@@ -74,6 +74,13 @@ async function loadAll() {
       rating: RATINGS[r.commits >= 5 ? 0 : r.commits >= 2 ? 1 : 2],
     })),
     alerts: sample.securityAlerts,
+    // Made-up, like the ratings above.
+    usage: [...new Set(sample.dailyRecords.map((r) => r.date))].map((date, i) => ({
+      date,
+      input: 180_000 + ((i * 7919) % 90_000),
+      cached: 900_000 + ((i * 104_729) % 400_000),
+      output: 25_000 + ((i * 3571) % 15_000),
+    })),
     isSample: true,
   };
 }
@@ -167,6 +174,7 @@ export async function getReport({ mode, period, productId, developerId, rating }
   if (records.length === 0) return null;
 
   const alerts = data.alerts.filter((a) => inPeriod(a.date));
+  const usage = data.usage.filter((u) => inPeriod(u.date));
 
   const products: ProductReport[] = data.products.flatMap((product) => {
     const ofProduct = records.filter((r) => r.productId === product.id);
@@ -212,6 +220,13 @@ export async function getReport({ mode, period, productId, developerId, rating }
     activeDevelopers: new Set(records.map((r) => r.developerId)).size,
     products,
     summary: dayByDay(data, chosen, records),
+    tokens: usage.length
+      ? {
+          input: sum(usage, (u) => u.input),
+          cached: sum(usage, (u) => u.cached),
+          output: sum(usage, (u) => u.output),
+        }
+      : undefined,
     alerts: alerts.filter(
       (a) =>
         (!productId || a.productId === productId) &&

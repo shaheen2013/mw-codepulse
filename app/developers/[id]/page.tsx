@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AlertTable } from "@/components/alert-table";
 import { DeveloperFilters } from "@/components/developer-filters";
+import { SortableTable } from "@/components/sortable-table";
 import { PageHeader, RatingBadge, Score, Stats } from "@/components/ui";
 import { getDeveloper, getDeveloperProducts, getDevelopers, getPeriods, getProducts } from "@/lib/data";
-import { dateRange, shortDate, timeSpan } from "@/lib/format";
+import { dateRange, shortDate, spanMinutes, timeSpan } from "@/lib/format";
 import { RATINGS } from "@/lib/rating";
 
 export async function generateMetadata({ params }: PageProps<"/developers/[id]">): Promise<Metadata> {
@@ -61,19 +62,13 @@ export default async function Page({ params, searchParams }: PageProps<"/develop
 
       <section className="card">
         <h2>By product</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Product</th>
-              <th>Commits</th>
-              <th>Work done</th>
-              <th>Quality</th>
-              <th>Security</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.byProduct.map((row) => (
-              <tr key={row.product.id}>
+        <SortableTable
+          columns={["Product", "Commits", "Work done", "Quality", "Security"]}
+          rows={detail.byProduct.map((row) => ({
+            key: String(row.product.id),
+            values: { Commits: row.commits, Quality: row.quality, Security: row.security },
+            row: (
+              <tr>
                 <td className="title">{row.product.name}</td>
                 <td data-label="Commits">{row.commits}</td>
                 <td data-label="Work done" className="wide">
@@ -86,9 +81,9 @@ export default async function Page({ params, searchParams }: PageProps<"/develop
                   <Score value={row.security} />
                 </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            ),
+          }))}
+        />
       </section>
 
       <section className="card" id="alerts">
@@ -102,22 +97,18 @@ export default async function Page({ params, searchParams }: PageProps<"/develop
 
       <section className="card">
         <h2>Daily activity</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Product</th>
-              <th>Commits</th>
-              <th>First to last</th>
-              <th>Work done</th>
-              <th>Quality</th>
-              <th>Security</th>
-              <th>Rating</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.days.map((day) => (
-              <tr key={`${day.date}-${day.productId}`}>
+        <SortableTable
+          columns={["Date", "Product", "Commits", "First to last", "Work done", "Quality", "Security", "Rating"]}
+          rows={detail.days.map((day) => ({
+            key: String(`${day.date}-${day.productId}`),
+            values: {
+              Commits: day.commits,
+              "First to last": spanMinutes(day.first, day.last),
+              Quality: day.quality,
+              Security: day.security,
+            },
+            row: (
+              <tr>
                 <td className="title">{shortDate(day.date)}</td>
                 <td data-label="Product">{day.productName}</td>
                 <td data-label="Commits">{day.commits}</td>
@@ -135,9 +126,9 @@ export default async function Page({ params, searchParams }: PageProps<"/develop
                   <RatingBadge rating={day.rating} />
                 </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            ),
+          }))}
+        />
       </section>
     </>
   );

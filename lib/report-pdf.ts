@@ -46,6 +46,7 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
       .sort((a, b) => (a.rating ? order[a.rating] : 3) - (b.rating ? order[b.rating] : 3));
     doc.setFontSize(12).text("Rating", 14, y);
     autoTable(doc, {
+      theme: "grid",
       startY: y + 3,
       head: [["Developer", "Product", "Rating"]],
       body: rows.map((row) => [row.developer.name, row.product.name, row.rating ?? "Not rated"]),
@@ -67,6 +68,7 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
     const { developer, days } = report.single;
     doc.setFontSize(12).text(`${developer.name}, day by day`, 14, y);
     autoTable(doc, {
+      theme: "grid",
       startY: y + 3,
       head: [["Date", "Product", "Work done", "Commits", "First to last", "Quality", "Security", "Rating"]],
       body: days.map((day) => [
@@ -113,13 +115,14 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
     y += 3;
     for (let from = 0; from < dates.length; from += 10) {
       autoTable(doc, {
+        theme: "grid",
         startY: y,
         head: [["Developer", ...dates.slice(from, from + 10).map(weekDay)]],
         body: rows.map((row) => [
           row.developer.name,
           ...row.days
             .slice(from, from + 10)
-            .map((day) => (day === "other" ? "-" : day ? (day.rating ?? "Not rated") : "No commits")),
+            .map((day) => (day === "other" ? "other" : day ? (day.rating ?? "Not rated") : "-")),
         ]),
         styles: { fontSize: 8 },
         headStyles: { fillColor: [51, 70, 211] },
@@ -145,6 +148,7 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
     }
     doc.setFontSize(12).text(product.name, 14, y);
     autoTable(doc, {
+      theme: "grid",
       startY: y + 3,
       head: [
         ["Developer", "Commits", ...(oneDay ? ["First to last"] : []), "Work done", "Quality", "Security", "Alerts", "Rating"],

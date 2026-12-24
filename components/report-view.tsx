@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { initials, longDate, timeSpan, weekDay } from "@/lib/format";
-import { AlertCount, Badge, RatingBadge, Score, Stats } from "@/components/ui";
+import { initials, longDate, timeSpan, weekDay, shortNumber, spanMinutes } from "@/lib/format";
+import { SortableTable } from "@/components/sortable-table";
+import { AlertCount, RatingBadge, Score } from "@/components/ui";
 import type { Rating } from "@/lib/rating";
 import type { Product, ProductReport, Report, Summary } from "@/lib/types";
 
@@ -22,29 +23,7 @@ export function ReportView({
 
   return (
     <>
-      <Stats
-        items={[
-          single
-            ? { label: "Product", value: products[0].product.name }
-            : { label: "Products", value: String(products.length), note: "with commits" },
-          {
-            label: "Commits",
-            value: String(report.commits),
-            note: single ? undefined : "across all products",
-          },
-          report.single
-            ? { label: rating ? `Days rated ${rating}` : "Days with commits", value: String(report.summary.dates.length) }
-            : { label: "Active developers", value: String(report.activeDevelopers) },
-          { label: "Code quality", value: `${report.quality.toFixed(1)} / 10` },
-          { label: "Security score", value: `${report.security.toFixed(1)} / 10` },
-          {
-            label: "Security alerts",
-            value: String(report.alerts),
-            note: report.alerts ? "click to see them" : "none open",
-            href: alertsUrl,
-          },
-        ]}
-      />
+      <Totals report={report} single={single} rating={rating} alertsUrl={alertsUrl} />
       {report.from === report.to && <RatingList report={report} />}
       {monthly &&
         (report.single ? (
@@ -66,48 +45,125 @@ export function ReportView({
   );
 }
 
+/** No commits sorts lowest, then Light, Reasonable and Good. */
+function dayRank(day: Summary["rows"][number]["days"][number]) {
+  if (day === null) return 0;
+  if (day === "other" || !day.rating) return 4;
+  return { Light: 1, Reasonable: 2, Good: 3 }[day.rating];
+}
+
 function SummaryTable({ summary: { dates, rows } }: { summary: Summary }) {
+  const names = rows.map((row) => row.developer.name).sort((a, b) => a.localeCompare(b));
   return (
     <section className="card">
       <h2>Summary</h2>
       <div className="scroll">
-        <table className="matrix">
-          <thead>
-            <tr>
-              <th>Developer</th>
-              {dates.map((date) => (
-                <th key={date}>{weekDay(date)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.developer.id}>
+        <SortableTable
+          className="matrix"
+          columns={["Developer", ...dates.map(weekDay)]}
+          rows={rows.map((row) => ({
+            key: row.developer.id,
+            values: {
+              // The developer column sorts by name, a date column by that day's rating.
+              Developer: names.indexOf(row.developer.name),
+              ...Object.fromEntries(dates.map((date, i) => [weekDay(date), dayRank(row.days[i])])),
+            },
+            row: (
+              <tr>
                 <th scope="row">
                   <Link href={`/developers/${row.developer.id}`}>{row.developer.name}</Link>
                 </th>
                 {row.days.map((day, i) => (
                   <td key={dates[i]}>
                     {day === "other" ? (
-                      <span className="muted">—</span>
+                      <span className="muted small">other</span>
                     ) : day ? (
                       <RatingBadge rating={day.rating} />
                     ) : (
-                      <Badge tone="none">No commits</Badge>
+                      <span className="muted">-</span>
                     )}
                   </td>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            ),
+          }))}
+        />
       </div>
       <p className="muted small">
         <strong>Good</strong>: complex work, a whole feature or several solid pieces.{" "}
         <strong>Reasonable</strong>: in line with a working day. <strong>Light</strong>: only small,
-        simple changes. <strong>No commits</strong>: nothing found in the connected repositories.
+        simple changes. A dash (-) means no commits were found that day.
       </p>
     </section>
+  );
+}
+
+/** The figures for the whole selection, as one small table. */
+function Totals({
+  report,
+  single,
+  rating,
+  alertsUrl,
+}: {
+  report: Report;
+  single: boolean;
+  rating?: Rating;
+  alertsUrl: string;
+}) {
+  // Tokens are those of the whole scheduled run, which reads all products together.
+  const { tokens } = report;
+  const items: [string, React.ReactNode][] = [
+    single
+      ? ["Product", report.products[0].product.name]
+      : ["Products", report.products.length],
+    report.single
+      ? [rating ? `Days rated ${rating}` : "Days with commits", report.summary.dates.length]
+      : ["Active developers", report.activeDevelopers],
+    ["Commits", report.commits],
+    ["Code quality", `${report.quality.toFixed(1)} / 10`],
+    ["Security score", `${report.security.toFixed(1)} / 10`],
+    [
+      "Security alerts",
+      // The link is stretched over its whole cell in CSS.
+      <Link key="alerts" className="alerts-link row-link" href={alertsUrl}>
+        {report.alerts}
+      </Link>,
+    ],
+    [
+      "Claude tokens",
+      tokens ? shortNumber(tokens.input + tokens.cached + tokens.output) : "–",
+    ],
+  ];
+
+  // The alerts column is tinted while there is something to look at.
+  const tone = (label: string) => {
+    if (label !== "Security alerts") return undefined;
+    return report.alerts ? "alerts-cell urgent" : "alerts-cell";
+  };
+
+  return (
+    <div className="card totals">
+      <table>
+        <thead>
+          <tr>
+            {items.map(([label]) => (
+              <th key={label} className={tone(label)}>
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {items.map(([label, value]) => (
+              <td key={label} data-label={label} className={tone(label)}>
+                {value}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -154,22 +210,18 @@ function DaysTable({ developer, days }: NonNullable<Report["single"]>) {
   return (
     <section className="card">
       <h2>{developer.name}, day by day</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Product</th>
-            <th>Work done</th>
-            <th>Commits</th>
-            <th>First to last</th>
-            <th>Quality</th>
-            <th>Security</th>
-            <th>Rating</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((day) => (
-            <tr key={`${day.date}-${day.productName}`}>
+      <SortableTable
+          columns={["Date", "Product", "Work done", "Commits", "First to last", "Quality", "Security", "Rating"]}
+          rows={days.map((day) => ({
+            key: String(`${day.date}-${day.productName}`),
+            values: {
+              Commits: day.commits,
+              "First to last": spanMinutes(day.first, day.last),
+              Quality: day.quality,
+              Security: day.security,
+            },
+            row: (
+              <tr>
               <td className="title">{weekDay(day.date)}</td>
               <td data-label="Product">{day.productName}</td>
               <td data-label="Work done" className="wide">
@@ -187,9 +239,9 @@ function DaysTable({ developer, days }: NonNullable<Report["single"]>) {
                 <RatingBadge rating={day.rating} />
               </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+            ),
+          }))}
+        />
     </section>
   );
 }
@@ -212,27 +264,30 @@ function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }
       <h2>
         <ProductName {...item.product} />
       </h2>
-      <table className="report">
-        <colgroup>
-          {widths.map((width, i) => (
-            <col key={i} style={{ width: `${width}%` }} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            <th>Developer</th>
-            <th>Commits</th>
-            {oneDay && <th>First to last</th>}
-            <th>Work done</th>
-            <th>Quality</th>
-            <th>Security</th>
-            <th>Alerts</th>
-            <th>Rating</th>
-          </tr>
-        </thead>
-        <tbody>
-          {item.developers.map((row) => (
-            <tr key={row.developer.id}>
+      <SortableTable
+          className="report"
+          widths={widths}
+          columns={[
+            "Developer",
+            "Commits",
+            ...(oneDay ? ["First to last"] : []),
+            "Work done",
+            "Quality",
+            "Security",
+            "Alerts",
+            "Rating",
+          ]}
+          rows={item.developers.map((row) => ({
+            key: String(row.developer.id),
+            values: {
+              Commits: row.commits,
+              ...(oneDay ? { "First to last": spanMinutes(row.first, row.last) } : {}),
+              Quality: row.quality,
+              Security: row.security,
+              Alerts: row.alerts,
+            },
+            row: (
+              <tr>
               <td className="title">
                 <Link className="person" href={`/developers/${row.developer.id}`}>
                   <span className="avatar" aria-hidden>
@@ -264,9 +319,9 @@ function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }
                 <RatingBadge rating={row.rating} />
               </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+            ),
+          }))}
+        />
     </section>
   );
 }

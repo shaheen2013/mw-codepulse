@@ -37,6 +37,12 @@ const SCHEMA: Statement[] = [
       url text primary key,
       product text not null
     )`],
+  [`create table if not exists token_usage (
+      date date primary key,
+      input bigint not null,
+      cached bigint not null,
+      output bigint not null
+    )`],
 ];
 
 /** Creates the tables on first use, so a new database needs no setup step. */
@@ -52,7 +58,7 @@ export const slug = (name: string) =>
     .replace(/^-|-$/g, "");
 
 export async function readStored() {
-  const [records, alerts, repos, emails] = await run([
+  const [records, alerts, repos, emails, usage] = await run([
     [`select date::text as date, product, developer, commits, work, quality, security, rating,
           first_at, last_at
         from daily_records`],
@@ -60,6 +66,7 @@ export async function readStored() {
         from security_alerts`],
     ["select product, url from product_repos order by url"],
     ["select developer, email from developer_emails order by email"],
+    ["select date::text as date, input, cached, output from token_usage"],
   ]);
 
   // Names are stored; ids are derived from them.
@@ -69,6 +76,13 @@ export async function readStored() {
       .sort((a, b) => a.name.localeCompare(b.name));
 
   return {
+    // bigint columns arrive as text.
+    usage: usage.map((u) => ({
+      date: String(u.date),
+      input: Number(u.input),
+      cached: Number(u.cached),
+      output: Number(u.output),
+    })),
     products: names("product").map((p) => ({
       ...p,
       repos: repos.filter((r) => slug(String(r.product)) === p.id).map((r) => String(r.url)),
@@ -107,9 +121,20 @@ export async function readStored() {
 }
 
 /** Saving the same day again replaces it, so a repeated run never counts twice. */
-export async function saveReport({ date, records, alerts, repos, developers }: IngestPayload) {
+export async function saveReport({ date, records, alerts, repos, developers, usage }: IngestPayload) {
   const products = [...new Set(records.map((r) => r.product))];
   await run([
+    // The last run for a date is the one shown.
+    ...(usage
+      ? [
+          [
+            `insert into token_usage (date, input, cached, output) values ($1, $2, $3, $4)
+             on conflict (date) do update
+               set input = excluded.input, cached = excluded.cached, output = excluded.output`,
+            [date, usage.input, usage.cached, usage.output],
+          ] as Statement,
+        ]
+      : []),
     // An email belongs to one developer, the one it was last sent with.
     ...developers.map(
       (d): Statement => [

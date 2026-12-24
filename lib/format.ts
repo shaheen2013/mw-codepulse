@@ -40,3 +40,14 @@ export function initials(name: string) {
   const used = words[0] === "Developer" ? words.slice(1) : words;
   return used.slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 }
+
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
+/** 1234567 as "1.2M". */
+export const shortNumber = (value: number) => compact.format(value);
+
+const minuteOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+/** Minutes between two HH:MM times, for sorting. -1 when they are not recorded. */
+export const spanMinutes = (first?: string, last?: string) =>
+  first && last ? minuteOf(last) - minuteOf(first) : -1;
