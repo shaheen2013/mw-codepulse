@@ -3,6 +3,7 @@ import { ReportFilters } from "@/components/report-filters";
 import { ReportView } from "@/components/report-view";
 import { PageHeader } from "@/components/ui";
 import { getDevelopers, getPeriods, getProducts, getReport, isSampleData } from "@/lib/data";
+import { RATINGS } from "@/lib/rating";
 import { dateRange, longDate, monthName } from "@/lib/format";
 
 const TITLE = "Engineering Report";
@@ -41,12 +42,14 @@ async function ReportPage({ searchParams }: Pick<PageProps<"/">, "searchParams">
   const period = mode === "daily" ? date : month;
   const developerId = read("developer") || "all";
   const developer = developers.find((d) => d.id === developerId);
+  const rating = RATINGS.find((r) => r === read("rating"));
 
   const report = await getReport({
     mode,
     period,
     productId: productId === "all" ? undefined : productId,
     developerId: developerId === "all" ? undefined : developerId,
+    rating,
   });
 
   const periodLabel =
@@ -54,7 +57,7 @@ async function ReportPage({ searchParams }: Pick<PageProps<"/">, "searchParams">
   const productLabel =
     product?.name ?? (productId === "all" ? "All products" : "Unknown product");
   const developerLabel = developer?.name ?? (developerId === "all" ? "" : "Unknown developer");
-  const subtitle = [developerLabel, productLabel, periodLabel].filter(Boolean).join(", ");
+  const subtitle = [developerLabel, productLabel, rating && `${rating} only`, periodLabel].filter(Boolean).join(", ");
   const isSample = await isSampleData();
 
   return (
@@ -70,13 +73,14 @@ async function ReportPage({ searchParams }: Pick<PageProps<"/">, "searchParams">
           month,
           product: product ? product.id : "all",
           developer: developer ? developer.id : "all",
+          rating: rating ?? "all",
         }}
         report={report}
         subtitle={subtitle}
         isSample={isSample}
       />
       {report ? (
-        <ReportView report={report} single={Boolean(product)} monthly={mode === "monthly"} />
+        <ReportView report={report} single={Boolean(product)} monthly={mode === "monthly"} rating={rating} />
       ) : (
         <p className="card empty">No data for this selection.</p>
       )}

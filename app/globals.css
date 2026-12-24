@@ -639,3 +639,12 @@ tr.selected {
     content: none;
   }
 }
+
+.repo:hover {
+  text-decoration: underline;
+}
+
+.repo span {
+  color: var(--muted);
+  font-weight: 400;
+}

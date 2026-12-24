@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { monthName } from "@/lib/format";
+import { RATINGS } from "@/lib/rating";
 import type { Developer, Product, Report, ReportMode } from "@/lib/types";
 
 interface Values {
@@ -11,6 +12,7 @@ interface Values {
   month: string;
   product: string;
   developer: string;
+  rating: string;
 }
 
 interface Props {
@@ -49,6 +51,7 @@ export function ReportFilters({ products, developers, months, applied, report, s
       ...(next.mode === "daily" ? { date: next.date } : { month: next.month }),
       product: next.product,
       ...(next.developer === "all" ? {} : { developer: next.developer }),
+      ...(next.rating === "all" ? {} : { rating: next.rating }),
     });
     startTransition(() => router.replace(`/?${query}`, { scroll: false }));
   }
@@ -60,7 +63,7 @@ export function ReportFilters({ products, developers, months, applied, report, s
       // Loaded on demand to keep the page light.
       const { downloadReportPdf } = await import("@/lib/report-pdf");
       const period = applied.mode === "daily" ? applied.date : applied.month;
-      downloadReportPdf(report, isSample ? `${subtitle} (Sample data)` : subtitle, `report-${applied.developer === "all" ? applied.product : applied.developer}-${period}.pdf`);
+      downloadReportPdf(report, isSample ? `${subtitle} (Sample data)` : subtitle, `report-${applied.developer === "all" ? applied.product : applied.developer}-${period}${applied.rating === "all" ? "" : `-${applied.rating.toLowerCase()}`}.pdf`);
     } finally {
       setDownloading(false);
     }
@@ -129,6 +132,18 @@ export function ReportFilters({ products, developers, months, applied, report, s
           {developers.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="field">
+        <span>Rating</span>
+        <select name="rating" value={values.rating} onChange={(e) => change({ rating: e.target.value })}>
+          <option value="all">All ratings</option>
+          {RATINGS.map((r) => (
+            <option key={r} value={r}>
+              {r}
             </option>
           ))}
         </select>

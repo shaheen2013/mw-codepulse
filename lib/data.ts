@@ -111,34 +111,37 @@ export async function getPeriods(): Promise<{ latestDate: string; months: string
   };
 }
 
-function dayByDay(data: Dataset, records: DailyRecord[]): Summary {
-  const dates = [...new Set(records.map((r) => r.date))].sort();
+/** `records` are all the chosen ones, `shown` those that pass the rating filter. */
+function dayByDay(data: Dataset, records: DailyRecord[], shown: DailyRecord[]): Summary {
+  const dates = [...new Set(shown.map((r) => r.date))].sort();
   return {
     dates,
     rows: data.developers
-      .filter((developer) => records.some((r) => r.developerId === developer.id))
+      .filter((developer) => shown.some((r) => r.developerId === developer.id))
       .map((developer) => ({
         developer,
         days: dates.map((date) => {
           const own = records.filter((r) => r.developerId === developer.id && r.date === date);
-          return own.length ? { rating: overallRating(own) } : null;
+          if (own.length === 0) return null;
+          return own.some((r) => shown.includes(r)) ? { rating: overallRating(own) } : "other";
         }),
       })),
   };
 }
 
 /** Returns null when the chosen period and product have no data. */
-export async function getReport({ mode, period, productId, developerId }: ReportQuery): Promise<Report | null> {
+export async function getReport({ mode, period, productId, developerId, rating }: ReportQuery): Promise<Report | null> {
   const inPeriod = (date: string) =>
     mode === "daily" ? date === period : date.slice(0, 7) === period;
 
   const data = await load();
-  const records = data.records.filter(
+  const chosen = data.records.filter(
     (r) =>
       inPeriod(r.date) &&
       (!productId || r.productId === productId) &&
       (!developerId || r.developerId === developerId),
   );
+  const records = rating ? chosen.filter((r) => r.rating === rating) : chosen;
   if (records.length === 0) return null;
 
   const alerts = data.alerts.filter((a) => inPeriod(a.date));
@@ -186,7 +189,7 @@ export async function getReport({ mode, period, productId, developerId }: Report
     to: days[days.length - 1],
     activeDevelopers: new Set(records.map((r) => r.developerId)).size,
     products,
-    summary: dayByDay(data, records),
+    summary: dayByDay(data, chosen, records),
     single: developerId
       ? {
           developer: findDeveloper(data, developerId),

@@ -94,14 +94,17 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
         head: [["Developer", ...dates.slice(from, from + 10).map(weekDay)]],
         body: rows.map((row) => [
           row.developer.name,
-          ...row.days.slice(from, from + 10).map((day) => (day ? (day.rating ?? "Not rated") : "No commits")),
+          ...row.days
+            .slice(from, from + 10)
+            .map((day) => (day === "other" ? "-" : day ? (day.rating ?? "Not rated") : "No commits")),
         ]),
         styles: { fontSize: 8 },
         headStyles: { fillColor: [51, 70, 211] },
         columnStyles: { 0: { cellWidth: 40 } },
         didParseCell: ({ section, column, row, cell }) => {
           if (section !== "body" || column.index === 0) return;
-          const rating = rows[row.index].days[from + column.index - 1]?.rating;
+          const day = rows[row.index].days[from + column.index - 1];
+          const rating = day === "other" ? undefined : day?.rating;
           if (!rating) return;
           cell.styles.fillColor = COLOURS[RATING_TONE[rating]].fill;
           cell.styles.textColor = COLOURS[RATING_TONE[rating]].text;

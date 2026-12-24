@@ -93,8 +93,11 @@ export interface DeveloperDay extends Scores {
 export interface Summary {
   /** The days that have data, oldest first. */
   dates: string[];
-  /** One entry in `days` for each date. null means no commits that day. */
-  rows: { developer: Developer; days: ({ rating?: Rating } | null)[] }[];
+  /**
+   * One entry in `days` for each date. null means no commits that day, and
+   * "other" means work that the rating filter leaves out.
+   */
+  rows: { developer: Developer; days: ({ rating?: Rating } | "other" | null)[] }[];
 }
 
 export interface ReportQuery {
@@ -105,6 +108,8 @@ export interface ReportQuery {
   productId?: string;
   /** Leave out for all developers. */
   developerId?: string;
+  /** Leave out for all ratings. */
+  rating?: Rating;
 }
 
 export interface DeveloperSummary extends Scores {

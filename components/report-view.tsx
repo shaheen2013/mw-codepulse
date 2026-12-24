@@ -1,16 +1,20 @@
 import Link from "next/link";
+import { repoUrl } from "@/lib/repos";
 import { initials, timeSpan, weekDay } from "@/lib/format";
 import { AlertCount, Badge, RatingBadge, Score, Stats } from "@/components/ui";
+import type { Rating } from "@/lib/rating";
 import type { ProductReport, Report, Summary } from "@/lib/types";
 
 export function ReportView({
   report,
   single,
   monthly,
+  rating,
 }: {
   report: Report;
   single: boolean;
   monthly: boolean;
+  rating?: Rating;
 }) {
   const { products } = report;
 
@@ -27,7 +31,7 @@ export function ReportView({
             note: single ? undefined : "across all products",
           },
           report.single
-            ? { label: "Days with commits", value: String(report.summary.dates.length) }
+            ? { label: rating ? `Days rated ${rating}` : "Days with commits", value: String(report.summary.dates.length) }
             : { label: "Active developers", value: String(report.activeDevelopers) },
           { label: "Code quality", value: `${report.quality.toFixed(1)} / 10` },
           { label: "Security score", value: `${report.security.toFixed(1)} / 10` },
@@ -42,6 +46,9 @@ export function ReportView({
       {products.map((item) => (
         <ProductTable key={item.product.id} item={item} oneDay={report.from === report.to} />
       ))}
+      {rating && (
+        <p className="muted footnote">Commits and scores count only the work rated {rating}.</p>
+      )}
       <p className="muted footnote">Alerts counts the security alerts raised in this period that are not fixed yet.</p>
     </>
   );
@@ -69,7 +76,13 @@ function SummaryTable({ summary: { dates, rows } }: { summary: Summary }) {
                 </th>
                 {row.days.map((day, i) => (
                   <td key={dates[i]}>
-                    {day ? <RatingBadge rating={day.rating} /> : <Badge tone="none">No commits</Badge>}
+                    {day === "other" ? (
+                      <span className="muted">—</span>
+                    ) : day ? (
+                      <RatingBadge rating={day.rating} />
+                    ) : (
+                      <Badge tone="none">No commits</Badge>
+                    )}
                   </td>
                 ))}
               </tr>
@@ -130,12 +143,25 @@ function DaysTable({ developer, days }: NonNullable<Report["single"]>) {
   );
 }
 
+/** Opens the product's repository on GitHub in a new tab. */
+function ProductName({ name }: { name: string }) {
+  const url = repoUrl(name);
+  if (!url) return name;
+  return (
+    <a className="repo" href={url} target="_blank" rel="noreferrer" title="Open on GitHub">
+      {name} <span aria-hidden>↗</span>
+    </a>
+  );
+}
+
 function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }) {
   // Same column widths in every product table.
   const widths = oneDay ? [19, 9, 13, 20, 9, 9, 8, 13] : [20, 11, 25, 11, 11, 9, 13];
   return (
     <section className="card">
-      <h2>{item.product.name}</h2>
+      <h2>
+        <ProductName name={item.product.name} />
+      </h2>
       <table className="report">
         <colgroup>
           {widths.map((width, i) => (
