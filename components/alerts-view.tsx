@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { SortableTable } from "@/components/sortable-table";
 import { SeverityBadge, Stats } from "@/components/ui";
 import { shortDate } from "@/lib/format";
 import type { Product, SecurityAlertView, Severity } from "@/lib/types";
@@ -85,21 +86,23 @@ export function AlertsView({ alerts, products, initialProduct }: Props) {
 
       {shown.length > 0 && (
         <div className="card">
-          <table className="problems">
-            <thead>
-              <tr>
-                <th>Severity</th>
-                <th>Problem</th>
-                <th>Action</th>
-                <th>Developer</th>
-                <th>Product</th>
-                <th>Found</th>
-                <th>How to fix</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((alert) => (
-                <tr key={alert.id}>
+          <SortableTable
+            className="problems"
+            columns={["Severity", "Problem", "Action", "Developer", "Product", "Found", "How to fix"]}
+            rows={shown.map((alert) => ({
+              key: alert.id,
+              values: {
+                // Worst first on the first click.
+                Severity: SEVERITIES.indexOf(alert.severity),
+                Problem: alert.issue,
+                Action: SEVERITIES.indexOf(alert.severity),
+                Developer: alert.developerName,
+                Product: alert.productName,
+                Found: alert.date,
+                "How to fix": alert.fix,
+              },
+              row: (
+                <tr>
                   <td className="title">
                     <SeverityBadge severity={alert.severity} />
                   </td>
@@ -125,9 +128,9 @@ export function AlertsView({ alerts, products, initialProduct }: Props) {
                     {alert.fix}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              ),
+            }))}
+          />
         </div>
       )}
     </>

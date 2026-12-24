@@ -740,3 +740,65 @@ tr.selected {
     border-bottom: 0;
   }
 }
+
+/* Long file paths and addresses must not push a table off the screen. */
+td {
+  overflow-wrap: anywhere;
+}
+
+.sort-list {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .sort-list {
+    display: flex;
+    margin-bottom: 0.5rem;
+  }
+}
+
+@media (min-width: 1001px) {
+  .problems,
+  .alerts {
+    table-layout: fixed;
+  }
+
+  .problems th:nth-child(1) { width: 9%; }
+  .problems th:nth-child(2) { width: 24%; }
+  .problems th:nth-child(3) { width: 9%; }
+  .problems th:nth-child(4) { width: 11%; }
+  .problems th:nth-child(5) { width: 11%; }
+  .problems th:nth-child(6) { width: 9%; }
+  .problems th:nth-child(7) { width: 27%; }
+
+  .alerts th:nth-child(1) { width: 11%; }
+  .alerts th:nth-child(2) { width: 20%; }
+  .alerts th:nth-child(3) { width: 35%; }
+  .alerts th:nth-child(4) { width: 12%; }
+  .alerts th:nth-child(5) { width: 13%; }
+  .alerts th:nth-child(6) { width: 9%; }
+
+  /* Headings, badges and names wrap inside their own column. */
+  .problems .sort,
+  .alerts .sort {
+    white-space: normal;
+    text-align: left;
+  }
+
+  .problems td.nowrap {
+    white-space: normal;
+  }
+}
+
+/* The developer's name stays in view while the month scrolls sideways. */
+.matrix th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+}

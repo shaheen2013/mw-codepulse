@@ -6,7 +6,7 @@ import { SortableTable } from "@/components/sortable-table";
 import { PageHeader, RatingBadge, Score, Stats } from "@/components/ui";
 import { getDeveloper, getDeveloperProducts, getDevelopers, getPeriods, getProducts } from "@/lib/data";
 import { dateRange, shortDate, spanMinutes, timeSpan } from "@/lib/format";
-import { RATINGS } from "@/lib/rating";
+import { ratingRank, RATINGS } from "@/lib/rating";
 
 export async function generateMetadata({ params }: PageProps<"/developers/[id]">): Promise<Metadata> {
   const detail = await getDeveloper(decodeURIComponent((await params).id));
@@ -66,7 +66,13 @@ export default async function Page({ params, searchParams }: PageProps<"/develop
           columns={["Product", "Commits", "Work done", "Quality", "Security"]}
           rows={detail.byProduct.map((row) => ({
             key: String(row.product.id),
-            values: { Commits: row.commits, Quality: row.quality, Security: row.security },
+            values: {
+              Product: row.product.name,
+              "Work done": row.work,
+              Commits: row.commits,
+              Quality: row.quality,
+              Security: row.security,
+            },
             row: (
               <tr>
                 <td className="title">{row.product.name}</td>
@@ -102,6 +108,10 @@ export default async function Page({ params, searchParams }: PageProps<"/develop
           rows={detail.days.map((day) => ({
             key: String(`${day.date}-${day.productId}`),
             values: {
+              Date: day.date,
+              Product: day.productName,
+              "Work done": day.work,
+              Rating: ratingRank(day.rating),
               Commits: day.commits,
               "First to last": spanMinutes(day.first, day.last),
               Quality: day.quality,

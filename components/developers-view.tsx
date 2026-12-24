@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { SortableTable } from "@/components/sortable-table";
 import { RatingBadge } from "@/components/ui";
 import { initials, monthName } from "@/lib/format";
-import { RATINGS } from "@/lib/rating";
+import { ratingRank, RATINGS } from "@/lib/rating";
 import type { DeveloperSummary, Product } from "@/lib/types";
 
 interface Props {
@@ -75,17 +76,17 @@ export function DevelopersView({ developers, products, months, month, product }:
             .join(", ")}
         </p>
         {shown.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Developer</th>
-                <th>Product</th>
-                <th>Rating</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => (
-                <tr key={row.developer.id} className="clickable">
+          <SortableTable
+            columns={["Developer", "Product", "Rating"]}
+            rows={shown.map((row) => ({
+              key: row.developer.id,
+              values: {
+                Developer: row.developer.name,
+                Product: row.products.map((p) => p.name).join(", "),
+                Rating: ratingRank(row.rating),
+              },
+              row: (
+                <tr className="clickable">
                   <td className="title">
                     {/* The link is stretched over the whole row in CSS. */}
                     <Link
@@ -103,9 +104,9 @@ export function DevelopersView({ developers, products, months, month, product }:
                     <RatingBadge rating={row.rating} />
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              ),
+            }))}
+          />
         ) : (
           <p className="muted">No developer matches.</p>
         )}

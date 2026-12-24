@@ -13,3 +13,7 @@ export function overallRating(days: { rating?: Rating }[]): Rating | undefined {
   const average = Math.round(points.reduce((a, b) => a + b, 0) / points.length);
   return RATINGS.find((r) => POINTS[r] === average);
 }
+
+/** Where a rating sorts: Light, Reasonable, Good, then unrated. */
+export const ratingRank = (rating?: Rating) =>
+  rating ? { Light: 1, Reasonable: 2, Good: 3 }[rating] : 4;

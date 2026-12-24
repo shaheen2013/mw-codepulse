@@ -4,12 +4,17 @@ import { Fragment, useState } from "react";
 
 export interface SortableRow {
   key: string;
-  /** The numbers to sort by, by column heading. */
-  values: Record<string, number>;
+  /** What each column sorts by, under its heading. */
+  values: Record<string, number | string>;
   row: React.ReactNode;
 }
 
-/** A table whose number columns sort when their heading is clicked: low to high, then high to low. */
+const compare = (a: number | string, b: number | string) =>
+  typeof a === "number" && typeof b === "number"
+    ? a - b
+    : String(a).localeCompare(String(b), "en", { numeric: true });
+
+/** A table that sorts when a heading is clicked: low to high (A to Z), then the reverse. */
 export function SortableTable({
   columns,
   rows,
@@ -26,10 +31,36 @@ export function SortableTable({
 
   // Until a heading is clicked, the rows stay in the order they were given.
   const shown = sort
-    ? [...rows].sort((a, b) => (a.values[sort.column] - b.values[sort.column]) * (sort.up ? 1 : -1))
+    ? [...rows].sort((a, b) => compare(a.values[sort.column], b.values[sort.column]) * (sort.up ? 1 : -1))
     : rows;
 
+  const sortable = columns.filter((column) => rows.some((r) => column in r.values));
+
   return (
+    <>
+      {/* A phone hides the headings, so it sorts from this list. The matrix keeps its headings. */}
+      {rows.length > 1 && className !== "matrix" && (
+        <label className="field sort-list">
+          <span>Sort by</span>
+          <select
+            value={sort ? `${sort.up ? "up" : "down"}:${sort.column}` : ""}
+            onChange={(e) => {
+              const [way, ...column] = e.target.value.split(":");
+              setSort(way ? { column: column.join(":"), up: way === "up" } : undefined);
+            }}
+          >
+            <option value="">Default</option>
+            {sortable.flatMap((column) => [
+              <option key={`up ${column}`} value={`up:${column}`}>
+                {column} ▲
+              </option>,
+              <option key={`down ${column}`} value={`down:${column}`}>
+                {column} ▼
+              </option>,
+            ])}
+          </select>
+        </label>
+      )}
     <table className={className}>
       {widths && (
         <colgroup>
@@ -63,5 +94,6 @@ export function SortableTable({
         ))}
       </tbody>
     </table>
+    </>
   );
 }

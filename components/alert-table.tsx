@@ -1,26 +1,30 @@
+import { SortableTable } from "@/components/sortable-table";
 import { SeverityBadge } from "@/components/ui";
 import { dayMonth, shortDate } from "@/lib/format";
-import type { SecurityAlertView } from "@/lib/types";
+import type { SecurityAlertView, Severity } from "@/lib/types";
+
+const SEVERITIES: Severity[] = ["Critical", "High", "Medium", "Low"];
 
 export function AlertTable({ alerts }: { alerts: SecurityAlertView[] }) {
   // The year is only needed when the list covers more than one.
   const oneYear = new Set(alerts.map((a) => a.date.slice(0, 4))).size === 1;
 
   return (
-    <table className="alerts">
-      <thead>
-        <tr>
-          <th>Severity</th>
-          <th>Issue</th>
-          <th>Suggested fix (how to solve it)</th>
-          <th>Product</th>
-          <th>Developer</th>
-          <th>Found</th>
-        </tr>
-      </thead>
-      <tbody>
-        {alerts.map((alert) => (
-          <tr key={alert.id}>
+    <SortableTable
+      className="alerts"
+      columns={["Severity", "Issue", "Suggested fix (how to solve it)", "Product", "Developer", "Found"]}
+      rows={alerts.map((alert) => ({
+        key: alert.id,
+        values: {
+          Severity: SEVERITIES.indexOf(alert.severity),
+          Issue: alert.issue,
+          "Suggested fix (how to solve it)": alert.fix,
+          Product: alert.productName,
+          Developer: alert.developerName,
+          Found: alert.date,
+        },
+        row: (
+          <tr>
             <td className="title">
               <SeverityBadge severity={alert.severity} />
             </td>
@@ -36,8 +40,8 @@ export function AlertTable({ alerts }: { alerts: SecurityAlertView[] }) {
               {oneYear ? dayMonth(alert.date) : shortDate(alert.date)}
             </td>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        ),
+      }))}
+    />
   );
 }

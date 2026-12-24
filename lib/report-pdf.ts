@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { scoreTone, type Tone } from "./scores";
-import { timeSpan, weekDay } from "./format";
+import { timeSpan, monthDay } from "./format";
 import type { Report } from "./types";
 
 type Colour = [number, number, number];
@@ -29,6 +29,7 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
         : `Active developers: ${report.activeDevelopers}`,
       `Code quality: ${report.quality.toFixed(1)} / 10`,
       `Security score: ${report.security.toFixed(1)} / 10`,
+      `Security alerts: ${report.alerts}`,
     ].join("     "),
     14,
     30,
@@ -72,7 +73,7 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
       startY: y + 3,
       head: [["Date", "Product", "Work done", "Commits", "First to last", "Quality", "Security", "Rating"]],
       body: days.map((day) => [
-        weekDay(day.date),
+        monthDay(day.date),
         day.productName,
         day.work,
         day.commits,
@@ -117,7 +118,7 @@ export function downloadReportPdf(report: Report, subtitle: string, fileName: st
       autoTable(doc, {
         theme: "grid",
         startY: y,
-        head: [["Developer", ...dates.slice(from, from + 10).map(weekDay)]],
+        head: [["Developer", ...dates.slice(from, from + 10).map(monthDay)]],
         body: rows.map((row) => [
           row.developer.name,
           ...row.days

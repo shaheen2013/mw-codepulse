@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { initials, longDate, timeSpan, weekDay, shortNumber, spanMinutes } from "@/lib/format";
+import { initials, longDate, timeSpan, monthDay, shortNumber, spanMinutes } from "@/lib/format";
 import { SortableTable } from "@/components/sortable-table";
 import { AlertCount, RatingBadge, Score } from "@/components/ui";
-import type { Rating } from "@/lib/rating";
+import { ratingRank, type Rating } from "@/lib/rating";
 import type { Product, ProductReport, Report, Summary } from "@/lib/types";
 
 export function ReportView({
@@ -60,13 +60,13 @@ function SummaryTable({ summary: { dates, rows } }: { summary: Summary }) {
       <div className="scroll">
         <SortableTable
           className="matrix"
-          columns={["Developer", ...dates.map(weekDay)]}
+          columns={["Developer", ...dates.map(monthDay)]}
           rows={rows.map((row) => ({
             key: row.developer.id,
             values: {
               // The developer column sorts by name, a date column by that day's rating.
               Developer: names.indexOf(row.developer.name),
-              ...Object.fromEntries(dates.map((date, i) => [weekDay(date), dayRank(row.days[i])])),
+              ...Object.fromEntries(dates.map((date, i) => [monthDay(date), dayRank(row.days[i])])),
             },
             row: (
               <tr>
@@ -177,17 +177,18 @@ function RatingList({ report }: { report: Report }) {
   return (
     <section className="card">
       <h2>Rating, {longDate(report.from)}</h2>
-      <table className="ratings">
-        <thead>
-          <tr>
-            <th>Developer</th>
-            <th>Product</th>
-            <th>Rating</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.product.id}-${row.developer.id}`} className="clickable">
+      <SortableTable
+        className="ratings"
+        columns={["Developer", "Product", "Rating"]}
+        rows={rows.map((row) => ({
+          key: `${row.product.id}-${row.developer.id}`,
+          values: {
+            Developer: row.developer.name,
+            Product: row.product.name,
+            Rating: ratingRank(row.rating),
+          },
+          row: (
+            <tr className="clickable">
               <td className="title">
                 {/* The link is stretched over the whole row in CSS. */}
                 <Link className="row-link" href={`/developers/${row.developer.id}`}>
@@ -199,9 +200,9 @@ function RatingList({ report }: { report: Report }) {
                 <RatingBadge rating={row.rating} />
               </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          ),
+        }))}
+      />
     </section>
   );
 }
@@ -215,6 +216,10 @@ function DaysTable({ developer, days }: NonNullable<Report["single"]>) {
           rows={days.map((day) => ({
             key: String(`${day.date}-${day.productName}`),
             values: {
+              Date: day.date,
+              Product: day.productName,
+              "Work done": day.work,
+              Rating: ratingRank(day.rating),
               Commits: day.commits,
               "First to last": spanMinutes(day.first, day.last),
               Quality: day.quality,
@@ -222,7 +227,7 @@ function DaysTable({ developer, days }: NonNullable<Report["single"]>) {
             },
             row: (
               <tr>
-              <td className="title">{weekDay(day.date)}</td>
+              <td className="title">{monthDay(day.date)}</td>
               <td data-label="Product">{day.productName}</td>
               <td data-label="Work done" className="wide">
                 {day.work}
@@ -280,6 +285,9 @@ function ProductTable({ item, oneDay }: { item: ProductReport; oneDay: boolean }
           rows={item.developers.map((row) => ({
             key: String(row.developer.id),
             values: {
+              Developer: row.developer.name,
+              "Work done": row.work,
+              Rating: ratingRank(row.rating),
               Commits: row.commits,
               ...(oneDay ? { "First to last": spanMinutes(row.first, row.last) } : {}),
               Quality: row.quality,

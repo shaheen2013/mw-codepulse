@@ -33,6 +33,12 @@ export interface IngestPayload {
 const SEVERITIES = ["Critical", "High", "Medium", "Low"];
 const STATUSES = ["Open", "In progress", "Fixed"];
 
+// A run that sends a repository name instead of its product would list that product twice.
+const PRODUCT_NAMES: Record<string, string> = {
+  "pms-frontend": "PMS",
+  "pms-mobile-app": "Mobile app",
+};
+
 export function parseIngest(body: unknown): { data: IngestPayload } | { errors: string[] } {
   const errors: string[] = [];
   const object = (value: unknown) =>
@@ -59,6 +65,10 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
     errors.push(`${path} must be a time written as HH:MM`);
     return undefined;
   };
+  const productName = (value: unknown, path: string) => {
+    const name = text(value, path);
+    return PRODUCT_NAMES[name.toLowerCase()] ?? name;
+  };
   const list = (value: unknown, path: string) => {
     if (Array.isArray(value) && value.length <= 500) return value.map(object);
     errors.push(`${path} must be a list of at most 500 items`);
@@ -73,7 +83,7 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
     errors.push("date must be a real date written as YYYY-MM-DD");
 
   const records = list(root.records, "records").map((r, i) => ({
-    product: text(r.product, `records[${i}].product`),
+    product: productName(r.product, `records[${i}].product`),
     developer: text(r.developer, `records[${i}].developer`),
     commits: number(r.commits, `records[${i}].commits`, 10000, true),
     work: text(r.work, `records[${i}].work`),
@@ -93,7 +103,7 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
 
   const alerts = list(root.alerts ?? [], "alerts").map((a, i) => {
     const alert = {
-      product: text(a.product, `alerts[${i}].product`),
+      product: productName(a.product, `alerts[${i}].product`),
       developer: text(a.developer, `alerts[${i}].developer`),
       severity: oneOf<Severity>(a.severity, `alerts[${i}].severity`, SEVERITIES),
       issue: text(a.issue, `alerts[${i}].issue`),
@@ -108,7 +118,7 @@ export function parseIngest(body: unknown): { data: IngestPayload } | { errors: 
   });
 
   const repos = list(root.repos ?? [], "repos").map((r, i) => {
-    const product = text(r.product, `repos[${i}].product`);
+    const product = productName(r.product, `repos[${i}].product`);
     const url = text(r.url, `repos[${i}].url`).replace(/(\.git)?\/?$/, "");
     // Shown as a link on the dashboard, so only a plain GitHub address is accepted.
     if (url && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(url))

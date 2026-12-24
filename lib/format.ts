@@ -10,9 +10,9 @@ export const shortDate = (date: string) =>
 
 export const dayMonth = (date: string) => format(date, { day: "numeric", month: "short" });
 
-/** Such as "Fri 18". */
-export const weekDay = (date: string) =>
-  `${format(date, { weekday: "short" })} ${Number(date.slice(8))}`;
+/** Such as "Dec 1". */
+export const monthDay = (date: string) =>
+  `${format(date, { month: "short" })} ${Number(date.slice(8))}`;
 
 export const longDate = (date: string) =>
   `${format(date, { weekday: "long" })}, ${format(date, { day: "numeric", month: "long", year: "numeric" })}`;
